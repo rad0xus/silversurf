@@ -39,7 +39,7 @@ if __name__ == "__main__":
             print("Location redirect: " + location_redirect)
             bsh = f"echo '{ip_addr} {domain_only}' | sudo tee -a /etc/hosts"
             cmd(bsh)
-            print("Modified /etc/hosts\n")
+            print("Modified /etc/hosts\n") 
         
         subfinder_query = timed_input("Find subdomains [Y/n] ", timeout=5)
         
