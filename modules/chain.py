@@ -59,3 +59,11 @@ if __name__ == "__main__":
 
             
         webbrowser.open_new(f"http://{ip_addr}")
+    
+    if "139" or "445" in content:
+        #run impacket samrdump.py script
+        bsh = f"impacket-samrdump {ip_addr}"
+        samrdump_output = cmd(bsh)
+        print("\n\nimpacket-samrdump\n" + samrdump_output)
+        #smbmap / crackmapexec for further enum
+        #check out enum4linux-ng to enumerate via rpcclient and extract too much of info
