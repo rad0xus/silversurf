@@ -26,3 +26,10 @@ sudo nmap <ip> -sV -sC -p139,445
 #nmap won't return much in case of SMB so we use rpcclient
 #rpcclient perform MS-RPC functions
 
+### NFS
+sudo nmap <ip> -p111,2049 -sV -sC
+sudo nmap --script nfs* <ip> -sV -p111,2049
+
+### SMTP
+sudo nmap <ip> -sC -sV -p25
+sudo nmap <ip> -p25 --script smtp-open-relay -v
