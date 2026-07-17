@@ -11,4 +11,9 @@
 ### 15/07/2026
 - [ ] Allow ai based enum in future releases by letting users enter api key
 - [ ] publish apt package for deb
+### 16/07/2026
 - [ ] rpcclient enum script in case SMB is found (alternative to rpcclient is SMBMap and CrackMapExec)
+### 17/07/2026
+- [ ] whatweb allows to find out if there is any email on the webpage which can be further used to identify the domain of the service for subdomain enum
+- [ ] create a logger to store details of extensive scans and results and processes run / fail 
+
