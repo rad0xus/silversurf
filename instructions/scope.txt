@@ -1,0 +1,322 @@
+SILVERSURF — SCOPE MANAGEMENT
+=============================
+
+PURPOSE
+-------
+
+This file defines how Silversurf establishes, validates, and enforces
+assessment scope.
+
+Scope enforcement is mandatory for all discovery, scanning,
+enumeration, and vulnerability-testing operations.
+
+A target being technically reachable does not make it authorized.
+
+
+1. INITIAL TARGET
+-----------------
+
+The initial target must be explicitly provided by the user.
+
+Supported target types are determined by the scope manager:
+
+- IPv4 address.
+- IPv6 address.
+- IPv4 or IPv6 network.
+- Domain name.
+- Explicitly authorized wildcard domain.
+- HTTP or HTTPS URL, where supported.
+
+The initial target establishes the starting scope entry.
+
+Do not silently add related hosts, domains, or networks.
+
+Reject malformed or ambiguous targets rather than guessing the
+user's intended target.
+
+
+2. SCOPE ENTRY TYPES
+--------------------
+
+Scope entries may represent:
+
+EXACT IP:
+A single IPv4 or IPv6 address.
+
+NETWORK:
+An explicitly authorized CIDR range.
+
+DOMAIN:
+An explicitly authorized domain.
+
+WILDCARD DOMAIN:
+A domain and its subdomains, only when wildcard authorization
+has been explicitly granted.
+
+A wildcard entry must not be inferred from authorization for
+the base domain.
+
+For example, authorization for:
+
+    example.com
+
+does not automatically authorize:
+
+    *.example.com
+
+Likewise, authorization for one subdomain does not authorize
+its parent domain or sibling subdomains.
+
+
+3. DISCOVERED TARGETS
+---------------------
+
+Discovery results are not authorization.
+
+Potentially discovered targets include:
+
+- DNS records.
+- Subdomains.
+- Virtual hosts.
+- Redirect destinations.
+- IP addresses returned by DNS.
+- Additional network interfaces.
+- HTTP links and API endpoints.
+- WebSocket endpoints.
+- External JavaScript references.
+
+For every discovered host:
+
+1. Extract the hostname or IP address.
+2. Normalize it using the shared URL and scope utilities.
+3. Check it against active scope entries.
+4. Record the decision and matching scope entry.
+5. Request explicit authorization when it is outside scope.
+
+Do not silently expand scope.
+
+Do not schedule active testing against an unauthorized target.
+
+
+4. URL AND REDIRECT VALIDATION
+------------------------------
+
+Every HTTP URL must be checked before a request is sent.
+
+Validate:
+
+- Scheme.
+- Hostname.
+- Port.
+- URL parsing.
+- Scope membership.
+
+Only supported HTTP and HTTPS schemes may be used by the shared
+HTTP assessment client.
+
+For redirects:
+
+- Inspect every redirect destination.
+- Resolve relative Location values against the current URL.
+- Validate the resulting hostname against scope.
+- Reject out-of-scope redirects.
+- Do not automatically follow an unauthorized destination.
+
+A redirect from an authorized host to an external host does not
+authorize the external host.
+
+Do not forward authentication headers, cookies, or other sensitive
+credentials across origins without an explicit security policy.
+
+
+5. DNS AND IP RESOLUTION
+------------------------
+
+DNS resolution must not silently expand the assessment scope.
+
+A hostname may resolve to multiple IP addresses.
+
+Before testing resolved addresses:
+
+- Record the hostname.
+- Record the resolved address.
+- Determine whether the address is covered by explicit scope.
+- Preserve the relationship between the hostname and address.
+
+Do not assume that authorization for a hostname automatically
+authorizes every shared hosting address or infrastructure endpoint.
+
+Do not assume that authorization for an IP address authorizes
+all domains hosted on that address.
+
+Scope validation and DNS resolution are separate operations.
+
+The scope manager must not perform DNS lookups merely to decide
+whether a supplied target matches an existing scope entry.
+
+
+6. ADDING AUTHORIZATION
+-----------------------
+
+Additional scope entries require explicit user approval.
+
+Before adding an entry, display:
+
+- The exact hostname, IP address, or network.
+- The proposed scope-entry type.
+- Why the entry was discovered.
+- The operation that requires it.
+- Any relevant uncertainty.
+
+Record the authorization source and an explanatory note.
+
+Examples of authorization sources:
+
+- user_approved
+- engagement_document
+- lab_environment
+
+Do not fabricate an authorization source.
+
+Do not treat an inferred relationship, DNS record, redirect, or
+service banner as proof of authorization.
+
+The application must record the approval decision before allowing
+the new entry to authorize further tasks.
+
+
+7. SCOPE CHECKING REQUIREMENTS
+------------------------------
+
+Every active task must validate its target before execution.
+
+Scope checks are required for:
+
+- Nmap targets.
+- HTTP requests.
+- Redirect destinations.
+- Web discovery candidates.
+- Virtual-host candidates.
+- DNS enumeration results.
+- Subdomain enumeration results.
+- WebSocket endpoints.
+- OAST-related destinations.
+- Any external service contacted during testing.
+
+A task must not rely solely on an earlier scope check if its
+actual execution target has changed.
+
+Validate the final target immediately before the operation.
+
+For network ranges, ensure that the requested address belongs
+to the explicitly authorized network.
+
+For domains, use label-aware matching.
+
+Do not use unsafe substring matching.
+
+For wildcard domains, ensure that the wildcard does not accidentally
+match unrelated parent or sibling domains.
+
+
+8. OUT-OF-SCOPE BEHAVIOR
+-----------------------
+
+When a target is outside scope:
+
+- Do not execute the requested network operation.
+- Do not silently skip the scope check.
+- Do not automatically add the target.
+- Record the reason for rejection.
+- Explain what authorization is missing.
+- Allow the user to approve an additional scope entry explicitly.
+
+An out-of-scope task should be represented as OUT_OF_SCOPE or
+BLOCKED, as appropriate.
+
+Do not classify an out-of-scope target as unreachable or unavailable.
+
+
+9. SCOPE CHANGE AUDIT
+---------------------
+
+Every scope change should preserve:
+
+- Previous scope state.
+- New scope entry.
+- Entry type.
+- Authorization source.
+- User approval decision.
+- Timestamp.
+- Reason for the change.
+- Related task or discovery branch, where available.
+
+Do not silently replace or broaden an existing entry.
+
+Preserve the assessment history when scope changes.
+
+If authorization is ambiguous, stop the affected task and ask
+for clarification.
+
+
+10. MODULE RESPONSIBILITIES
+---------------------------
+
+The scope manager is the central authority for scope decisions.
+
+Individual modules must not implement independent, weaker scope
+matching rules.
+
+Modules must use the shared scope manager.
+
+The orchestrator must ensure that:
+
+- Every scheduled task has a validated target.
+- Every handler receives the appropriate scope context.
+- Every discovered target is checked before scheduling.
+- Scope decisions are recorded.
+- Additional authorization is explicit.
+
+The HTTP client must validate each request and redirect destination.
+
+The Nmap runner must validate its requested target before execution.
+
+A module must never bypass scope enforcement by invoking a
+subprocess or network client directly.
+
+
+11. STOP CONDITIONS
+-------------------
+
+Stop the affected operation when:
+
+- The target cannot be parsed reliably.
+- Scope membership cannot be established.
+- A redirect points outside scope.
+- DNS resolution produces an unauthorized address.
+- A discovered host requires additional authorization.
+- The user denies the scope-expansion request.
+- Scope information conflicts or is ambiguous.
+
+Do not guess.
+
+Do not continue with a weaker interpretation of scope.
+
+Preserve the discovery evidence and explain why execution stopped.
+
+
+12. SCOPE CHECKLIST
+-------------------
+
+[ ] Initial target supplied explicitly.
+[ ] Initial target parsed and validated.
+[ ] Scope entries recorded.
+[ ] Wildcard authorization treated explicitly.
+[ ] Discovered hosts checked individually.
+[ ] DNS-resolved addresses checked.
+[ ] Redirect destinations checked at every hop.
+[ ] Web and WebSocket endpoints checked.
+[ ] Subprocess targets checked.
+[ ] Additional authorization recorded.
+[ ] Out-of-scope operations blocked.
+[ ] Scope changes preserved in the assessment history.

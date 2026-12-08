@@ -1,0 +1,413 @@
+# Cross-Site Request Forgery (CSRF) — Investigation Instructions
+
+## 1. Purpose
+
+Investigate whether an attacker can induce an authenticated user's browser to perform an unintended state-changing action against an application.
+
+CSRF generally requires the following conditions:
+
+1. An application exposes a state-changing operation.
+2. The browser automatically attaches relevant authentication credentials.
+3. The request lacks effective CSRF protection or has a bypassable protection mechanism.
+4. An attacker can induce the victim's browser to issue the relevant request.
+
+Do not classify a missing token or a POST form as a confirmed vulnerability.
+
+## 2. Investigation prerequisites
+
+Before testing:
+
+1. Identify the application origin and confirmed scope.
+2. Identify potentially state-changing endpoints.
+3. Determine the HTTP method and content type.
+4. Identify authentication cookies and their attributes.
+5. Inspect forms, hidden fields, JavaScript requests, and relevant headers.
+6. Identify existing CSRF tokens or other anti-CSRF mechanisms.
+7. Obtain explicit approval before active testing.
+
+Use an authorized test account and reversible operations wherever possible.
+
+Do not perform destructive account changes, financial transactions, privilege changes, or actions affecting other users.
+
+## 3. Identify state-changing operations
+
+Inspect:
+
+- HTML forms.
+- POST, PUT, PATCH, and DELETE requests.
+- GET endpoints that unexpectedly modify state.
+- Account and profile updates.
+- Password and email changes.
+- Administrative actions.
+- Payment and transfer workflows.
+- Subscription and preference changes.
+- Logout and session-related actions.
+- API endpoints accepting browser-originated requests.
+- GraphQL mutations.
+- WebSocket actions where browser credentials are automatically attached.
+
+Record the endpoint, method, parameters, content type, authentication requirements, and expected effect.
+
+A form or parameter is an input surface, not proof of a state-changing operation.
+
+## 4. CSRF token analysis
+
+Inspect token locations:
+
+- Hidden form fields.
+- Custom request headers.
+- JSON request properties.
+- Framework-specific token fields.
+- Cookie/header double-submit patterns.
+- JavaScript-generated request values.
+
+For each token, record:
+
+- Name and location.
+- Whether it is present.
+- Whether it is empty.
+- Whether it changes across independently established sessions.
+- Whether it changes across requests.
+- Whether it is associated with the authenticated session.
+- Whether it is validated server-side.
+- Whether it is required for the relevant operation.
+
+### Token validation weaknesses
+
+Investigate, only with approval:
+
+- Missing token validation.
+- Empty token acceptance.
+- Token validation that can be bypassed.
+- Tokens not bound to the correct session.
+- Tokens accepted from another user's session.
+- Tokens that are predictable or reusable where one-time use is required.
+- Token validation dependent on a user-controlled cookie.
+- Tokens accepted when removed or malformed.
+
+Do not conclude that a token is secure merely because it is long or changes between page loads.
+
+Do not conclude that a token is vulnerable merely because its value remains stable. Some applications intentionally use session-bound tokens.
+
+Never replay another user's token or session.
+
+## 5. SameSite cookie analysis
+
+Inspect authentication cookies for:
+
+- SameSite=Strict
+- SameSite=Lax
+- SameSite=None
+- Missing SameSite
+- Secure
+- HttpOnly
+- Domain
+- Path
+- Expiration
+
+Understand the browser implications:
+
+### Strict
+
+Generally prevents cookies from being sent in cross-site contexts.
+
+### Lax
+
+Generally permits cookies in certain cross-site top-level navigation contexts, but restricts many cross-site subrequests and state-changing requests.
+
+Browser behavior and exceptions must be considered.
+
+### None
+
+Permits cross-site cookie inclusion when other browser requirements are satisfied. Modern browsers generally require Secure with SameSite=None.
+
+### Unspecified
+
+Browser defaults apply. Do not assume every browser behaves identically.
+
+SameSite is defense in depth. It does not replace appropriate server-side CSRF protection.
+
+## 6. HTTP method and content-type analysis
+
+Inspect whether state-changing operations accept:
+
+- POST
+- PUT
+- PATCH
+- DELETE
+- GET
+- application/x-www-form-urlencoded
+- multipart/form-data
+- text/plain
+- application/json
+
+Investigate whether:
+
+- State changes are incorrectly permitted through GET.
+- Method override parameters or headers affect routing.
+- Multiple content types reach the same operation.
+- The application accepts simple cross-origin request content types.
+- Custom headers are required.
+- CORS preflight requirements prevent the relevant browser request.
+
+Do not assume JSON endpoints are automatically protected against CSRF.
+
+Do not send destructive method or content-type variations without explicit approval.
+
+## 7. Referer and Origin validation
+
+Inspect whether the application uses:
+
+- Origin validation.
+- Referer validation.
+- Same-origin comparison.
+- Trusted-origin allowlists.
+- Referer presence checks.
+- Referer substring matching.
+- Hostname suffix or prefix matching.
+
+Potential weaknesses include:
+
+- Missing Referer accepted without another protection.
+- Origin not checked where expected.
+- Weak substring-based validation.
+- Trusting an attacker-controlled sibling subdomain.
+- Incorrect handling of redirects or proxy headers.
+- Treating an arbitrary matching string as a trusted origin.
+
+Normalize and compare scheme, hostname, and effective port.
+
+Do not assume that Referer is always present. Browser policies and privacy controls may suppress it.
+
+Do not assume that Origin or Referer observations prove the application validates them server-side.
+
+## 8. Method override and redirect behavior
+
+Investigate whether the application supports:
+
+- `_method` parameters.
+- X-HTTP-Method-Override.
+- Other method override headers.
+- Redirects between endpoints.
+- Redirects that change request methods.
+- State-changing operations reachable through alternate routes.
+
+Determine whether CSRF protection is applied consistently to the effective operation rather than only the original request route.
+
+Do not follow redirects to unapproved hosts.
+
+## 9. Sibling-domain and subdomain considerations
+
+Determine whether authentication cookies are scoped to:
+
+- The exact host.
+- A parent domain.
+- Multiple sibling subdomains.
+
+Inspect whether a sibling subdomain is trusted by Origin or Referer validation.
+
+A sibling domain is not automatically attacker-controlled.
+
+Do not assume a Domain cookie attribute alone establishes CSRF exploitability.
+
+Record the exact cookie scope and trust relationship.
+
+## 10. Browser validation
+
+Header and token inspection alone cannot confirm CSRF exploitability.
+
+When a meaningful candidate exists, create a manual validation checkpoint.
+
+The checkpoint must specify:
+
+1. The exact state-changing endpoint.
+2. The approved test account.
+3. The expected original request.
+4. Authentication cookie behavior.
+5. The relevant CSRF token or validation mechanism.
+6. The controlled test conditions.
+7. The expected application-side effect.
+8. How to verify the result.
+9. How to reverse or clean up the change.
+
+Use an isolated browser context and an authorized test account.
+
+Prefer a harmless, reversible change.
+
+Do not create deceptive pages intended to target real users.
+
+Do not induce real users to perform actions.
+
+Do not validate by changing another person's account or data.
+
+## 11. Controlled test methodology
+
+Follow this sequence:
+
+### A. Baseline
+
+Capture the legitimate request and response.
+
+Record the required parameters, token, cookies, headers, and expected state change.
+
+### B. Protection inspection
+
+Identify the CSRF mechanism and where it appears to be enforced.
+
+### C. Narrow validation
+
+With approval, test one protection assumption at a time.
+
+Examples:
+
+- Token omitted.
+- Token empty.
+- Token altered.
+- Origin absent.
+- Referer absent.
+- Content type changed.
+- Method override considered.
+
+Do not combine multiple changes in a single test when the result would become ambiguous.
+
+### D. Result verification
+
+Determine whether the application accepted the request and whether the intended state change actually occurred.
+
+A successful HTTP status code alone is insufficient.
+
+### E. Cleanup
+
+Restore the test account to its original state where necessary.
+
+Record cleanup results.
+
+## 12. Evidence requirements
+
+For each investigation, record:
+
+- Endpoint and HTTP method.
+- Request content type.
+- State-changing operation.
+- Authentication context, without credentials.
+- Cookie names and relevant attributes.
+- CSRF token location and sanitized fingerprint.
+- Origin and Referer observations.
+- Baseline request and response.
+- Controlled test variation.
+- Application-side result.
+- Browser validation result.
+- Cleanup result.
+- Scope and consent references.
+
+Redact:
+
+- Session cookies.
+- Authorization headers.
+- CSRF token values.
+- Passwords.
+- Personal information.
+- Sensitive response data.
+
+Do not store raw secrets in findings or logs.
+
+## 13. Finding classification
+
+OBSERVED:
+A potentially state-changing operation or CSRF protection mechanism was identified.
+
+HYPOTHESIS:
+The operation may be susceptible because a protection mechanism appears absent or weak.
+
+CANDIDATE:
+A controlled observation indicates that a protection assumption may be bypassable.
+
+NEEDS_MANUAL_VALIDATION:
+Browser credential behavior or the actual state-changing effect remains unverified.
+
+CONFIRMED:
+An authorized controlled browser test demonstrates that an unintended state-changing operation succeeds without effective CSRF protection.
+
+DISPROVED:
+Evidence demonstrates that the suspected attack condition is prevented.
+
+BLOCKED:
+Testing could not proceed because of scope, consent, access, or environmental restrictions.
+
+Do not promote a finding to CONFIRMED based only on missing tokens, cookie attributes, or header observations.
+
+## 14. Cross-module correlations
+
+### Authentication
+
+Determine whether the operation relies on automatically attached session credentials.
+
+Link session-cookie observations and authentication requirements.
+
+### CORS
+
+Keep CORS and CSRF distinct.
+
+CORS primarily controls browser script access to cross-origin responses. CSRF concerns inducing authenticated requests.
+
+CORS restrictions do not universally prevent CSRF.
+
+### GraphQL
+
+Inspect whether mutations can be triggered through browser-originated requests and whether the endpoint has effective CSRF protections.
+
+Do not execute destructive mutations.
+
+### WebSockets
+
+Investigate Cross-Site WebSocket Hijacking separately.
+
+WebSocket handshakes may attach cookies automatically, and Origin validation is important.
+
+### Clickjacking
+
+A sensitive state-changing action may also be exposed through framing.
+
+Investigate framing protections independently and correlate evidence only when justified.
+
+## 15. Automation boundaries
+
+V1 automation may:
+
+- Discover forms and candidate state-changing operations.
+- Identify token-like fields.
+- Analyze token presence and observed value changes.
+- Inspect SameSite and other cookie attributes.
+- Analyze Origin and Referer observations.
+- Inspect method and content-type behavior from supplied evidence.
+- Compare baseline and candidate observations.
+- Create manual validation checkpoints.
+- Produce evidence-backed hypotheses.
+
+V1 automation must not:
+
+- Perform account takeover attempts.
+- Submit destructive forms.
+- Change passwords or email addresses automatically.
+- Perform financial transactions.
+- Replay another user's session or token.
+- Spray tokens or brute-force validation values.
+- Induce real users to perform actions.
+- Automatically confirm vulnerabilities from missing headers or tokens.
+
+## 16. Investigation stop conditions
+
+Stop or request user input when:
+
+- The operation is outside the approved scope.
+- Testing could affect another user.
+- The operation is destructive or financially consequential.
+- A reversible test cannot be established.
+- Authentication credentials or tokens are exposed unexpectedly.
+- A redirect leaves the approved scope.
+- The test requires an unapproved account or browser origin.
+- Cleanup cannot be guaranteed.
+
+Preserve existing evidence and record why the investigation stopped.
+
+Do not silently expand scope or perform additional state-changing tests.

@@ -1,0 +1,633 @@
+WEBSOCKET SECURITY TESTING
+==========================
+
+PURPOSE
+-------
+
+Identify security weaknesses in WebSocket connections, handshake
+handling, authentication, authorization, and message processing.
+
+WebSockets provide persistent, bidirectional communication between
+clients and servers. Unlike ordinary HTTP request-response workflows,
+messages can be exchanged asynchronously over an established connection.
+
+A successful WebSocket handshake does not establish that the connection
+or its messages are secure.
+
+The investigation must distinguish:
+
+- Handshake configuration.
+- Authentication and session handling.
+- Origin validation.
+- Message-level authorization.
+- Cross-Site WebSocket Hijacking (CSWSH).
+- Input validation and message processing.
+- Information disclosure.
+
+Do not treat the presence of a WebSocket endpoint as a vulnerability.
+
+
+1. DISCOVER WEBSOCKET ENDPOINTS
+-------------------------------
+
+Identify potential WebSocket endpoints using:
+
+- HTML source.
+- JavaScript source.
+- Web application routes.
+- Browser developer tools.
+- Proxy-captured traffic.
+- Observed WebSocket URLs.
+- HTTP response headers.
+
+Look for:
+
+- WebSocket constructor usage.
+- ws:// and wss:// URLs.
+- Socket-related application routes.
+- Subscription and channel references.
+- Sec-WebSocket-Protocol.
+- Upgrade: websocket.
+
+Common JavaScript pattern:
+
+    new WebSocket("wss://example.com/socket")
+
+Endpoint discovery is passive.
+
+A string resembling a WebSocket URL does not prove that the endpoint
+exists or accepts connections.
+
+Record:
+
+- Endpoint URL.
+- Source of discovery.
+- Associated application functionality.
+- Whether the endpoint is same-origin or cross-origin.
+- Confidence and supporting evidence.
+
+Check every discovered endpoint against explicit assessment scope.
+Do not automatically authorize additional hosts or domains.
+
+
+2. UNDERSTAND THE HANDSHAKE
+---------------------------
+
+A WebSocket connection generally begins with an HTTP opening
+handshake.
+
+Important request headers:
+
+- Upgrade: websocket
+- Connection: Upgrade
+- Sec-WebSocket-Key
+- Sec-WebSocket-Version
+- Origin
+- Sec-WebSocket-Protocol
+- Cookie
+- Authorization
+
+A successful server response normally contains:
+
+- HTTP 101 Switching Protocols
+- Upgrade: websocket
+- Connection: Upgrade
+- Sec-WebSocket-Accept
+
+The server may also negotiate:
+
+- Sec-WebSocket-Protocol
+- Sec-WebSocket-Extensions
+
+The Sec-WebSocket-Accept value is derived from the client key and
+the WebSocket protocol GUID using SHA-1 followed by Base64 encoding.
+
+A valid handshake confirms protocol establishment, not application
+security.
+
+Inspect:
+
+- Whether the endpoint requires authentication.
+- Whether cookies are sent automatically.
+- Whether authorization headers are required.
+- Whether Origin is present.
+- Whether the server validates Origin.
+- Whether the server selects an expected subprotocol.
+- Whether extensions are negotiated.
+- Whether the endpoint behaves differently for authenticated
+  and unauthenticated requests.
+
+Do not expose cookie values, authorization headers, or session tokens
+in ordinary findings.
+
+
+3. ORIGIN VALIDATION
+--------------------
+
+The Origin header identifies the origin of the initiating web page.
+
+Inspect how the server handles:
+
+- Expected application origins.
+- Unexpected origins.
+- Null origin.
+- Missing Origin.
+- Different schemes.
+- Different ports.
+- Subdomains.
+- Untrusted domains.
+
+A server accepting a WebSocket handshake does not automatically
+mean its Origin policy is vulnerable.
+
+Origin validation is particularly important when the application
+uses browser-managed authentication cookies.
+
+Controlled Origin variations require explicit approval.
+
+Use only authorized test accounts and endpoints.
+
+Do not assume that an Origin header is equivalent to authentication.
+Non-browser clients can generally construct their own headers.
+
+
+4. AUTHENTICATION AND SESSION HANDLING
+--------------------------------------
+
+Determine how the application authenticates WebSocket connections.
+
+Potential mechanisms:
+
+- Session cookies.
+- Authorization headers.
+- Tokens in the initial connection URL.
+- Authentication messages after connection establishment.
+- Application-specific handshake parameters.
+
+Inspect:
+
+- Whether unauthenticated connections are accepted.
+- Whether expired sessions are rejected.
+- Whether logout invalidates an established connection.
+- Whether session expiration is enforced during long-lived connections.
+- Whether authentication state is bound to the connection.
+- Whether authentication messages are required before sensitive
+  operations.
+- Whether reconnecting preserves or changes authentication state.
+
+Be careful with tokens in query parameters.
+
+They may appear in:
+
+- Proxy logs.
+- Server logs.
+- Browser history.
+- Monitoring systems.
+- Error reports.
+
+Do not copy raw credentials or tokens into findings.
+
+Do not attempt credential brute forcing, spraying, or session theft.
+
+
+5. MESSAGE-LEVEL AUTHORIZATION
+------------------------------
+
+A WebSocket connection may be authenticated while individual
+messages remain insufficiently authorized.
+
+Inspect message operations and associated identifiers.
+
+Examples:
+
+- User IDs.
+- Account IDs.
+- Order IDs.
+- Resource IDs.
+- Channel names.
+- Subscription topics.
+- Role fields.
+- Permission fields.
+- Administrative operation names.
+
+For each sensitive operation, determine:
+
+1. What resource is being accessed?
+2. Which identity owns the resource?
+3. What authorization should be required?
+4. Is authorization checked on every message?
+5. Does the server trust client-supplied identity or role fields?
+6. Can a connection access resources beyond its authorized scope?
+
+A field such as user_id or role is only an indicator.
+
+It does not prove that the server trusts that field.
+
+Controlled authorization testing must use explicitly authorized
+accounts and resources.
+
+Do not enumerate other users' identifiers or access third-party data.
+
+
+6. MESSAGE ANALYSIS
+-------------------
+
+Inspect both directions of communication:
+
+CLIENT TO SERVER:
+- Authentication messages.
+- Subscription requests.
+- Resource identifiers.
+- State-changing operations.
+- Client-supplied role or permission values.
+- Application commands.
+
+SERVER TO CLIENT:
+- Account information.
+- Resource data.
+- Error messages.
+- Debug information.
+- Internal identifiers.
+- Stack traces.
+- Unexpected server responses.
+
+Record:
+
+- Message direction.
+- Message format.
+- Message size.
+- Timestamp where available.
+- Sanitized message excerpt.
+- Message fingerprint.
+- Relevant request or connection identifier.
+
+JSON messages should be examined for:
+
+- Operation names.
+- Resource identifiers.
+- Authentication fields.
+- Session fields.
+- Authorization fields.
+- Role and privilege fields.
+- Subscription parameters.
+
+Message field names are discovery hints, not proof of server behavior.
+
+Avoid storing raw authentication values and personal information.
+
+
+7. CROSS-SITE WEBSOCKET HIJACKING (CSWSH)
+-----------------------------------------
+
+CSWSH occurs when an attacker-controlled website can initiate a
+WebSocket connection to a vulnerable application using a victim's
+browser-managed authentication credentials.
+
+Relevant conditions include:
+
+1. The application authenticates WebSocket connections using
+   browser-managed credentials, commonly cookies.
+
+2. The server does not adequately validate the initiating Origin.
+
+3. An attacker-controlled origin can establish a connection.
+
+4. The connection allows access to sensitive data or actions.
+
+Investigate:
+
+- Cookie-based authentication.
+- Origin validation.
+- Missing or weak Origin checks.
+- Cross-origin handshake acceptance.
+- SameSite cookie behavior.
+- Whether the browser sends the relevant cookies.
+- Whether the connection exposes sensitive operations or data.
+
+Important distinctions:
+
+- CORS does not generally control WebSocket handshake authorization.
+- SameSite cookie behavior can affect browser-based exploitation.
+- A successful handshake alone does not establish CSWSH.
+- A permissive Origin policy alone does not establish meaningful impact.
+
+Do not use real victims or third-party accounts.
+
+Browser-based validation must use a controlled test account and
+an authorized test origin.
+
+
+8. SUBSCRIPTIONS AND CHANNELS
+-----------------------------
+
+Applications may use channels, topics, rooms, or subscriptions
+to organize messages.
+
+Inspect:
+
+- Subscription requests.
+- Channel identifiers.
+- Resource ownership.
+- Authentication requirements.
+- Authorization checks.
+- Subscription lifecycle.
+- Unsubscription behavior.
+- Whether access is revalidated after permission changes.
+
+Determine whether the server enforces authorization for each
+subscription and subsequent message delivery.
+
+A client-controlled channel name is not automatically a vulnerability.
+
+Do not subscribe to channels belonging to other users or access
+private messages without explicit authorization.
+
+
+9. INPUT VALIDATION AND MESSAGE PROCESSING
+------------------------------------------
+
+Inspect how the application processes client-supplied messages.
+
+Relevant areas:
+
+- JSON parsing.
+- Message type handling.
+- Unexpected fields.
+- Missing fields.
+- Invalid data types.
+- Oversized messages.
+- Nested structures.
+- State transitions.
+- Error handling.
+
+Look for:
+
+- Stack traces.
+- Internal filesystem paths.
+- Debug information.
+- Sensitive error messages.
+- Unexpected data disclosure.
+- Inconsistent validation between HTTP and WebSocket interfaces.
+
+Do not send destructive payloads or intentionally resource-exhausting
+messages.
+
+Do not attempt denial-of-service testing.
+
+Use only narrow, approved validation cases.
+
+
+10. CONTROLLED TESTING WORKFLOW
+-------------------------------
+
+Active WebSocket testing requires explicit approval.
+
+Before connecting or sending messages, show:
+
+- Exact endpoint.
+- Connection method.
+- Authentication context.
+- Proposed Origin.
+- Relevant headers.
+- Exact message, if any.
+- Expected behavior.
+- Potential impact and request noise.
+- Evidence destination.
+
+Recommended sequence:
+
+1. Discover the endpoint passively.
+2. Confirm the endpoint is in scope.
+3. Inspect application JavaScript and normal browser traffic.
+4. Record the handshake request and response.
+5. Identify authentication and Origin behavior.
+6. Observe normal message exchanges.
+7. Map operations and resource identifiers.
+8. Identify authorization expectations.
+9. Select one narrow test case.
+10. Obtain approval.
+11. Perform the controlled test.
+12. Record the response and compare it with the expected behavior.
+13. Stop when the validation objective is met.
+
+Do not automatically replay captured messages.
+
+Do not automatically modify messages or generate payloads.
+
+
+11. V1 AUTOMATION BOUNDARIES
+----------------------------
+
+AUTOMATE:
+
+- Passive endpoint discovery.
+- WebSocket URL extraction.
+- Handshake header analysis.
+- HTTP 101 detection.
+- Sec-WebSocket-Accept format analysis.
+- Subprotocol and extension observation.
+- Message format detection.
+- Bounded JSON field inspection.
+- Message fingerprinting.
+- Repeated-message identification.
+- Potential sensitive-field indicators.
+- Error and stack-trace indicators.
+- Evidence correlation.
+
+MANUAL VALIDATION:
+
+- Origin enforcement.
+- Authentication behavior.
+- Session expiration.
+- Logout behavior.
+- Message-level authorization.
+- Resource ownership.
+- Subscription authorization.
+- CSWSH.
+- Sensitive operation access.
+
+DO NOT AUTOMATE BY DEFAULT:
+
+- Credential brute forcing.
+- Cross-account message replay.
+- Identifier enumeration.
+- Arbitrary message fuzzing.
+- Destructive operations.
+- Large message generation.
+- Denial-of-service testing.
+- Unauthorized channel subscriptions.
+- Victim-directed browser testing.
+
+
+12. EVIDENCE REQUIREMENTS
+-------------------------
+
+Maintain separate evidence for:
+
+A. ENDPOINT DISCOVERY
+
+- Endpoint URL.
+- Discovery source.
+- Associated application feature.
+- Scope validation.
+
+B. HANDSHAKE
+
+- Request method and URL.
+- Sanitized request headers.
+- Response status.
+- Sanitized response headers.
+- Negotiated protocol and extensions.
+- Authentication context.
+
+C. ORIGIN VALIDATION
+
+- Supplied Origin.
+- Expected policy.
+- Observed handshake result.
+- Browser behavior where relevant.
+
+D. MESSAGE EXCHANGE
+
+- Message direction.
+- Message type.
+- Sanitized content.
+- Message fingerprint.
+- Relevant timestamps.
+- Associated connection.
+
+E. AUTHORIZATION
+
+- Test identity.
+- Resource ownership.
+- Expected access.
+- Actual access.
+- Server response.
+- Supporting evidence.
+
+F. IMPACT
+
+- Sensitive operation or data involved.
+- Authorization boundary affected.
+- Reproducibility.
+- Limitations and alternative explanations.
+
+Redact:
+
+- Cookies.
+- Authorization headers.
+- Session tokens.
+- Passwords.
+- Personal information.
+- Private message contents not necessary to establish impact.
+
+
+13. FINDING CLASSIFICATION
+--------------------------
+
+OBSERVED:
+A WebSocket endpoint, handshake indicator, message field, or
+interesting operation was identified.
+
+HYPOTHESIS:
+Evidence suggests a possible weakness in Origin handling,
+authentication, authorization, or message processing.
+
+CANDIDATE:
+Controlled observations indicate unexpected behavior, but the
+security impact is not yet established.
+
+NEEDS_MANUAL_VALIDATION:
+Browser behavior, server-side authorization, or application-specific
+message handling requires manual verification.
+
+CONFIRMED:
+The security boundary violation and meaningful impact have been
+independently validated with sufficient evidence.
+
+DISPROVED:
+The suspected behavior was shown not to represent the proposed issue.
+
+BLOCKED:
+Validation could not proceed because of authorization or
+environmental restrictions.
+
+Do not confirm a WebSocket vulnerability based solely on:
+
+- Endpoint discovery.
+- HTTP 101.
+- Missing Origin validation.
+- A user_id field.
+- A role field.
+- A subscription operation.
+- An error message.
+- A successful connection.
+
+
+14. CROSS-CORRELATION
+---------------------
+
+AUTHENTICATION:
+Investigate whether session state and authentication are enforced
+throughout the connection lifetime.
+
+CSRF:
+Distinguish conventional CSRF from WebSocket-specific cross-origin
+connection abuse.
+
+CORS:
+Do not treat CORS policy as equivalent to WebSocket Origin validation.
+
+CLICKJACKING:
+A framed application interface may expose sensitive user actions,
+but framing and WebSocket authorization are separate issues.
+
+GRAPHQL:
+Some applications expose GraphQL subscriptions over WebSockets.
+Analyze the handshake and subscription authorization separately.
+
+ACCESS CONTROL:
+Message-level resource access may expose horizontal or vertical
+authorization weaknesses.
+
+Correlations create investigation branches, not automatic findings.
+
+
+15. STOP CONDITIONS
+-------------------
+
+Stop testing when:
+
+- The endpoint is outside explicit scope.
+- Explicit approval has not been obtained.
+- Testing would access another user's private data.
+- A message could trigger a destructive state change.
+- Testing could disrupt a shared connection or application.
+- The agreed validation objective has been reached.
+- Further testing exceeds the authorized impact or noise level.
+
+Preserve evidence and record unresolved questions rather than
+continuing beyond the approved boundary.
+
+
+16. PENTESTER CHECKLIST
+-----------------------
+
+[ ] Discover WebSocket endpoints.
+[ ] Validate endpoint scope.
+[ ] Inspect JavaScript and normal browser traffic.
+[ ] Capture the opening handshake.
+[ ] Inspect HTTP 101 and required response headers.
+[ ] Identify authentication and session mechanisms.
+[ ] Inspect Origin handling.
+[ ] Observe normal client-to-server messages.
+[ ] Observe normal server-to-client messages.
+[ ] Identify sensitive operations and subscriptions.
+[ ] Map resource identifiers and ownership expectations.
+[ ] Review message-level authorization.
+[ ] Consider CSWSH where cookie authentication is used.
+[ ] Obtain approval before active testing.
+[ ] Validate only with authorized accounts and resources.
+[ ] Preserve sanitized evidence.
+[ ] Record limitations and alternative explanations.
+[ ] Stop at the authorized validation boundary.

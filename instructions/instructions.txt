@@ -1,0 +1,519 @@
+SILVERSURF — GENERAL ASSESSMENT GUIDELINES
+==========================================
+
+PURPOSE
+-------
+
+These guidelines apply to every Silversurf assessment module.
+
+They define common requirements for safe execution, evidence
+collection, task management, investigation quality, and reporting.
+
+Module-specific instructions supplement these rules. They must not
+weaken the global scope, consent, or safety requirements.
+
+
+1. AUTHORIZATION AND SCOPE
+--------------------------
+
+Perform assessments only in explicitly authorized environments.
+
+Before executing an operation:
+
+- Validate its target against the active scope.
+- Confirm that the operation is permitted.
+- Obtain explicit consent when required.
+- Record the authorization decision.
+
+Do not infer authorization from:
+
+- Network reachability.
+- DNS resolution.
+- Service discovery.
+- Redirects.
+- Public availability.
+- Previously discovered relationships.
+
+Discovered hosts and endpoints must be checked individually.
+
+If authorization is unclear, stop the affected operation and ask.
+
+
+2. HUMAN CONTROL
+----------------
+
+Silversurf is a human-controlled assessment framework.
+
+The user must remain in control of potentially intrusive operations.
+
+Before an active operation, present:
+
+- Exact target.
+- Exact command or request.
+- Purpose and rationale.
+- Expected impact and noise.
+- Relevant limits and timeout.
+- Expected artifact location.
+
+Require explicit approval before execution.
+
+Do not:
+
+- Execute a materially different command from the approved one.
+- Reuse approval for unrelated operations.
+- Hide potentially intrusive behavior inside another task.
+- Treat startup confirmation as blanket assessment consent.
+
+Passive analysis of already supplied data must remain distinguishable
+from active interaction with a target.
+
+
+3. EXECUTION REQUIREMENTS
+-------------------------
+
+Every task must have:
+
+- A registered handler.
+- A validated target.
+- A clear rationale.
+- Explicit prerequisites.
+- An expected result or artifact.
+- A bounded timeout.
+- A defined failure and stop condition.
+
+Use argument arrays when invoking subprocesses.
+
+Do not construct shell commands by interpolating user-controlled
+targets, filenames, or discovered values.
+
+Preserve:
+
+- Exit status.
+- Standard output.
+- Standard error.
+- Execution duration.
+- Cancellation state.
+- Partial output where available.
+
+A task must not be marked successful merely because a command
+was started.
+
+Verify the expected result or artifact.
+
+Do not fabricate output or simulate successful execution.
+
+All blocking operations must use their own bounded timeouts.
+Cooperative task cancellation must not be represented as guaranteed
+termination of an arbitrary blocking operation.
+
+
+4. TASK SCHEDULING
+------------------
+
+Execute tasks sequentially in V1.
+
+Tasks may be scheduled dynamically as discovery progresses.
+
+Each task should preserve:
+
+- Task identifier.
+- Target.
+- Handler.
+- Rationale.
+- Prerequisites.
+- Timeout.
+- Deduplication key.
+- Expected artifact.
+- Execution result.
+- Status and timestamps.
+
+Respect dependency relationships.
+
+Do not execute a task while its prerequisites remain unresolved.
+
+A task requiring manual input must not prevent unrelated,
+independent tasks from proceeding.
+
+A failed task must not automatically terminate every independent
+investigation branch.
+
+Record backtracking and changes in investigation direction.
+
+Do not silently rerun a task that may have already changed
+application state.
+
+
+5. INVESTIGATION METHODOLOGY
+----------------------------
+
+Follow an evidence-driven investigation:
+
+    Observation
+        |
+        v
+    Hypothesis
+        |
+        v
+    Controlled validation
+        |
+        v
+    Evidence comparison
+        |
+        v
+    Finding or disproved hypothesis
+
+Start with the smallest reasonable investigation step.
+
+Use application behavior, service information, and observed
+responses to select the next step.
+
+Avoid blind testing and unnecessary payload generation.
+
+Do not treat a tool's warning, signature, or heuristic as proof
+of a vulnerability.
+
+Consider alternative explanations and false positives.
+
+When evidence is insufficient, retain the hypothesis rather than
+forcing a conclusion.
+
+
+6. BASELINES AND COMPARISONS
+----------------------------
+
+Where applicable, establish a baseline before interpreting
+a changed response.
+
+Record:
+
+- Original request or operation.
+- Original response.
+- Candidate request or operation.
+- Candidate response.
+- Relevant status and headers.
+- Redirect behavior.
+- Body length and fingerprint.
+- Timing observations.
+- Differences and limitations.
+
+Repeat timing observations when timing is relevant.
+
+Do not infer a timing vulnerability from a single measurement.
+
+Normalize only fields known to be volatile.
+
+Do not normalize away meaningful differences that could affect
+the investigation.
+
+A changed response is not automatically a security weakness.
+
+
+7. EVIDENCE MANAGEMENT
+---------------------
+
+Every meaningful observation should be traceable to its source.
+
+Evidence should include:
+
+- Evidence identifier.
+- Assessment target.
+- Task identifier.
+- Investigation branch, where applicable.
+- Evidence type.
+- Collection timestamp.
+- Source or operation.
+- Sanitized content or artifact reference.
+- Sensitivity classification.
+
+Prefer concise evidence excerpts with exact artifact references.
+
+Preserve enough context to reproduce and review the observation.
+
+Do not place secrets in ordinary logs, terminal output, or findings.
+
+Redact where appropriate:
+
+- Passwords.
+- API keys.
+- Access tokens.
+- Session cookies.
+- Authorization headers.
+- Private keys.
+- Personal information.
+- Sensitive application data.
+
+Raw HTTP artifacts may contain secrets. Store them separately
+and apply the configured retention policy.
+
+Do not claim that evidence is sanitized unless the sanitization
+process has actually been applied.
+
+
+8. FINDING QUALITY
+------------------
+
+A finding must describe an actual security observation.
+
+Where applicable, include:
+
+- Title.
+- Affected target and endpoint.
+- Vulnerability category.
+- Severity.
+- Confidence.
+- Current status.
+- Technical description.
+- Preconditions.
+- Supporting evidence identifiers.
+- Reproduction procedure.
+- Security impact.
+- Limitations and alternative explanations.
+- Validation result.
+- Recommended remediation.
+
+Keep observations, hypotheses, and confirmed vulnerabilities
+distinct.
+
+Do not confirm a finding based only on:
+
+- A tool signature.
+- A suspicious parameter name.
+- A version banner.
+- A missing security header.
+- A single unusual response.
+- An automated scanner label.
+
+Confirmation requires sufficient evidence and independent validation.
+
+Do not fabricate CVEs, exploitability, business impact, or severity.
+
+
+9. FINDING STATUS
+-----------------
+
+Use the shared finding lifecycle consistently.
+
+OBSERVED:
+An interesting behavior or configuration was recorded.
+
+HYPOTHESIS:
+A possible security weakness has been identified.
+
+CANDIDATE:
+Initial evidence suggests the behavior may be exploitable.
+
+NEEDS_MANUAL_VALIDATION:
+Further controlled or browser-based verification is required.
+
+CONFIRMED:
+The security weakness and relevant impact have been validated.
+
+DISPROVED:
+The proposed weakness was not supported by validation.
+
+BLOCKED:
+Validation could not proceed because of a restriction or dependency.
+
+OUT_OF_SCOPE:
+The affected target is not authorized.
+
+FAILED:
+The task or validation failed for a technical reason.
+
+SKIPPED:
+The operation was intentionally not performed.
+
+Do not collapse these states into a simple vulnerable/not-vulnerable
+classification.
+
+
+10. FAILURE HANDLING
+-------------------
+
+When an operation fails:
+
+- Preserve available output.
+- Record the failure reason.
+- Preserve partial artifacts.
+- Distinguish timeout, cancellation, rejection, and execution error.
+- Identify whether dependent tasks are affected.
+- Keep independent tasks eligible to proceed.
+
+Do not interpret a failed connection as proof that a service
+or vulnerability does not exist.
+
+Do not retry indefinitely.
+
+Retries must be bounded, justified, and authorized.
+
+If a failure could indicate instability or unintended impact,
+stop the affected branch and report it.
+
+
+11. MANUAL CHECKPOINTS
+---------------------
+
+Some investigations require human observation or application-specific
+judgment.
+
+A manual checkpoint must specify:
+
+- What the user should inspect.
+- Where to perform the inspection.
+- Which account or role to use.
+- Exact actions to perform.
+- Expected behavior.
+- What observations to record.
+- Which evidence is required.
+- What decision determines the next branch.
+
+Do not use vague instructions such as "test manually" or
+"investigate further."
+
+When the user supplies results, associate them with the relevant
+task and investigation branch.
+
+Resume from the recorded checkpoint rather than silently repeating
+earlier operations.
+
+
+12. RATE AND RESOURCE LIMITS
+----------------------------
+
+Use conservative defaults.
+
+Bound:
+
+- Request frequency.
+- Total requests.
+- Response size.
+- Message size.
+- Source-file size.
+- Parsing depth.
+- Number of discovered candidates.
+- Subprocess duration.
+- Retry count.
+- Memory-intensive operations.
+
+Do not use aggressive concurrency in V1.
+
+Avoid unnecessary repeated requests.
+
+If a limit is reached, record the truncation or skipped work.
+
+Do not interpret incomplete data as a complete assessment result.
+
+
+13. NETWORK AND APPLICATION SAFETY
+----------------------------------
+
+Avoid actions that could disrupt the target or expose unrelated data.
+
+Do not perform by default:
+
+- Denial-of-service testing.
+- Destructive state changes.
+- Credential spraying.
+- Credential stuffing.
+- Broad brute forcing.
+- Unbounded fuzzing.
+- Unauthorized data extraction.
+- Arbitrary internal network scanning.
+- Persistence installation.
+- Malware deployment.
+- Exploitation beyond the approved validation objective.
+
+Use dedicated approval and narrowly defined procedures for
+operations that carry additional risk.
+
+Stop if unexpected application behavior suggests instability.
+
+
+14. MODULE INTEGRATION
+----------------------
+
+All modules must use shared Silversurf infrastructure.
+
+Use the shared components for:
+
+- Scope validation.
+- Consent.
+- HTTP requests.
+- Task scheduling.
+- Evidence storage.
+- Finding management.
+- Logging.
+- Instructions.
+- Terminal output.
+
+Do not introduce independent scope checks or consent mechanisms
+that conflict with the central implementation.
+
+Do not duplicate shared functionality without a clear reason.
+
+Module-specific code should focus on its own assessment domain.
+
+Cross-module observations should reference shared evidence rather
+than copying sensitive raw data into multiple stores.
+
+
+15. REPORTING
+------------
+
+Reports must distinguish:
+
+- Confirmed findings.
+- Unvalidated candidates.
+- Observed configuration.
+- Disproved hypotheses.
+- Blocked investigations.
+- Out-of-scope discoveries.
+- Failed or skipped tasks.
+
+Include assessment limitations.
+
+State when a module was not executed.
+
+Do not imply that untested areas are secure.
+
+Do not present incomplete discovery as comprehensive coverage.
+
+Keep recommendations specific to the observed issue.
+
+
+16. GENERAL STOP CONDITIONS
+---------------------------
+
+Stop the affected operation when:
+
+- Authorization is missing or withdrawn.
+- The target is outside scope.
+- The operation exceeds approved impact.
+- A resource or request limit is reached.
+- The target exhibits unexpected instability.
+- Sensitive unrelated data is encountered.
+- The expected validation objective is achieved.
+- Evidence is insufficient to justify further testing.
+
+Preserve available evidence and explain the reason for stopping.
+
+
+17. GENERAL ASSESSMENT CHECKLIST
+--------------------------------
+
+[ ] Target is explicitly authorized.
+[ ] Scope is validated.
+[ ] Exact operation is approved where required.
+[ ] Task rationale and expected artifact are defined.
+[ ] Execution uses safe argument handling.
+[ ] Timeouts and resource limits are enforced.
+[ ] Baselines are captured where relevant.
+[ ] Observations are evidence-backed.
+[ ] Sensitive data is handled appropriately.
+[ ] Manual checkpoints are actionable.
+[ ] Independent tasks can proceed when appropriate.
+[ ] Findings use accurate lifecycle states.
+[ ] Confirmation is independently validated.
+[ ] Failures and limitations are recorded.
+[ ] Assessment artifacts are preserved.
+[ ] Shutdown does not silently discard evidence.

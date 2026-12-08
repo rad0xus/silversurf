@@ -1,0 +1,236 @@
+SILVERSURF — STARTUP PROCEDURE
+==============================
+
+PURPOSE
+-------
+
+This file defines the startup procedure for Silversurf.
+
+Startup must prepare the assessment environment without silently
+launching scans, probes, or vulnerability tests.
+
+INITIALIZATION
+--------------
+
+Perform the following steps in order:
+
+1. Load application configuration.
+2. Initialize the console and logging system.
+3. Display the authorized-use disclaimer.
+4. Parse and validate the initial target.
+5. Initialize the scope manager using the supplied target.
+6. Initialize the workspace manager.
+7. Validate workspace paths and create the required directories
+   only after obtaining the necessary user approval.
+8. Initialize evidence and finding stores.
+9. Load global and module-specific instructions.
+10. Initialize the task queue and task runner.
+11. Initialize the shared HTTP client.
+12. Initialize the assessment orchestrator.
+13. Display the assessment summary.
+
+TARGET VALIDATION
+-----------------
+
+The initial target must be explicitly supplied by the user.
+
+Supported target types depend on the scope manager:
+
+- IP address.
+- IPv4 or IPv6 network.
+- Domain.
+- Explicitly authorized wildcard domain.
+- HTTP or HTTPS URL, where supported.
+
+Reject malformed or ambiguous targets.
+
+Do not silently normalize an invalid target into a different target.
+
+The initial target does not automatically authorize:
+
+- Other domains.
+- Discovered subdomains.
+- Redirect destinations.
+- Related IP addresses.
+- Adjacent network ranges.
+- Third-party infrastructure.
+
+Every discovered target must be checked against the active scope.
+
+Additional authorization must be explicitly approved and recorded.
+
+WORKSPACE INITIALIZATION
+------------------------
+
+Create a separate workspace for each assessment target.
+
+Expected structure:
+
+    <workspace>/<target>/
+        nmap/
+        evidence/
+        findings/
+        logs/
+        reports/
+        tmp/
+
+Requirements:
+
+- Validate all workspace paths.
+- Prevent path traversal.
+- Avoid overwriting existing assessment artifacts.
+- Preserve existing evidence.
+- Keep temporary raw HTTP data separate from sanitized evidence.
+- Respect the configured raw-data retention policy.
+
+Do not silently delete or reset an existing workspace.
+
+CONNECTIVITY PREFLIGHT
+----------------------
+
+Before network assessment, inspect the local environment.
+
+Where supported, identify:
+
+- Network interfaces.
+- Active routes.
+- Default route availability.
+- VPN-related interfaces.
+- Route selection for the target.
+
+Do not assume that a VPN interface is always named tun0.
+
+A detected VPN interface does not prove that traffic to the target
+uses that interface.
+
+Ping may be used as a limited connectivity check only after approval.
+
+A failed ping does not prove that the target is unreachable.
+
+ICMP filtering, firewall rules, and host configuration can prevent
+ping responses while TCP services remain accessible.
+
+If connectivity is uncertain, explain the observed state and ask
+whether to continue with the next approved check.
+
+ASSESSMENT CONSENT
+------------------
+
+Startup must not imply consent for all future actions.
+
+Before executing a potentially intrusive task, present:
+
+- Exact target.
+- Exact action or command.
+- Reason for the action.
+- Expected impact and request noise.
+- Relevant timeout or rate limits.
+- Expected output and artifact location.
+
+Require explicit approval.
+
+Only an explicit affirmative response may authorize execution.
+
+Consent must be associated with the action being approved.
+
+Do not reuse approval for materially different commands, targets,
+parameters, or testing stages.
+
+SCHEDULING
+----------
+
+After initialization:
+
+- Do not automatically execute every available module.
+- Register only supported task handlers.
+- Schedule tasks with explicit prerequisites.
+- Deduplicate equivalent tasks.
+- Preserve task rationale and expected artifacts.
+- Execute tasks sequentially.
+- Respect cancellation and timeout conditions.
+- Keep independent tasks available when another task fails or
+  requires manual input.
+
+A task must not be marked successful merely because a command was
+constructed or a handler was invoked.
+
+Verify that the expected artifact or result was actually produced.
+
+DISCOVERY AND SCOPE
+------------------
+
+Discovered services and endpoints are investigation leads.
+
+Examples:
+
+- Open ports.
+- Service banners.
+- HTTP endpoints.
+- Redirect destinations.
+- JavaScript references.
+- WebSocket endpoints.
+- DNS records.
+- Subdomains.
+
+Discovery does not automatically authorize testing.
+
+Before scheduling a task against a discovered host or endpoint:
+
+1. Extract its target identity.
+2. Validate it against explicit scope.
+3. Record the scope decision.
+4. Request additional authorization if necessary.
+5. Schedule the task only when permitted.
+
+HTTP redirects must be checked at every hop.
+
+Never forward credentials or session cookies to another origin
+without an explicit and justified authorization policy.
+
+STARTUP SUMMARY
+---------------
+
+Display a concise summary containing:
+
+- Silversurf version.
+- Initial target.
+- Active scope entries.
+- Workspace location.
+- Configuration status.
+- Connectivity preflight result.
+- VPN and route observations, where available.
+- Loaded instruction files.
+- Registered task handlers.
+- Scheduled task count.
+- Pending user approvals.
+
+Do not display raw credentials, tokens, or other sensitive values.
+
+NO AUTOMATIC EXECUTION
+---------------------
+
+Successful startup does not mean an assessment has begun.
+
+If no tasks have been explicitly scheduled and approved, Silversurf
+must remain idle.
+
+The application must never fabricate scan results, service
+observations, findings, or evidence.
+
+All displayed assessment results must originate from actual
+execution or explicitly identified user-supplied observations.
+
+SHUTDOWN
+--------
+
+On shutdown:
+
+- Stop scheduling new tasks.
+- Request cancellation of running work where supported.
+- Preserve completed artifacts.
+- Preserve partial output when available.
+- Flush logs and evidence metadata.
+- Close resources owned by the application.
+- Report incomplete, failed, blocked, and cancelled tasks.
+
+Never silently discard assessment data during shutdown.

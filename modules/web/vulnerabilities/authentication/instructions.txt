@@ -1,0 +1,358 @@
+# Authentication Security Assessment
+
+## Purpose
+
+Identify authentication-related attack surfaces and assess weaknesses using
+controlled, low-volume, evidence-driven checks.
+
+This module covers:
+
+- Username enumeration
+- Password-based authentication behavior
+- Account lockout and anti-automation controls
+- HTTP Basic authentication
+- Multi-factor authentication (MFA)
+- Remember-me functionality
+- Password-reset and account-recovery workflows
+- Session-related authentication behavior
+
+Detection indicators are not confirmed vulnerabilities. Every conclusion
+must be supported by reproducible evidence and contextual validation.
+
+## 1. Initial Surface Identification
+
+Inspect already-collected application data for:
+
+- Login and authentication forms
+- Username, email, and password fields
+- Registration endpoints
+- Password-reset and recovery forms
+- MFA and verification-code forms
+- Remember-me controls
+- Authentication-related cookies
+- HTTP authentication challenges
+- Login and logout routes referenced in HTML or JavaScript
+
+Record:
+
+- Page URL and form action
+- HTTP method
+- Field names and input types
+- Relevant response headers
+- Cookie names and security attributes
+- Redirect behavior
+- Authentication-related response markers
+
+Do not submit discovered forms automatically.
+
+## 2. Username Enumeration
+
+### Indicators
+
+Applications may reveal whether an account exists through differences in:
+
+- HTTP status codes
+- Response body content
+- Response body length
+- Redirect destinations
+- Response timing
+- Authentication-related error messages
+
+### Methodology
+
+1. Establish a baseline using an authorized test account.
+2. Record the complete response characteristics.
+3. Use a deliberately invalid identity only when explicitly authorized.
+4. Compare the responses using the shared response analyzer.
+5. Repeat controlled observations where timing is relevant.
+6. Account for application instability, rate limiting, caching, and dynamic
+   response content.
+7. Record whether the difference is consistent and reproducible.
+
+### Important distinctions
+
+- Different error messages may reveal account existence.
+- Different status codes or redirects may reveal authentication state.
+- A body-length difference alone is weak evidence.
+- Timing differences require repeated baseline and candidate samples.
+- A single response comparison cannot establish reliable enumeration.
+
+Do not perform username-list enumeration, password guessing, credential
+stuffing, password spraying, or automated account discovery.
+
+## 3. Brute-Force and Lockout Controls
+
+Inspect available evidence for:
+
+- Rate-limit responses
+- Account lockout behavior
+- Progressive delays
+- CAPTCHA or equivalent challenges
+- IP-based restrictions
+- Account-based restrictions
+- Error responses after repeated failed authentication
+
+Prefer passive analysis of existing responses and application behavior.
+
+Do not generate repeated failed-login traffic to discover thresholds.
+Do not attempt to lock accounts or disrupt authentication availability.
+
+A missing visible rate-limit header does not establish that rate limiting
+is absent.
+
+## 4. HTTP Basic Authentication
+
+Inspect HTTP authentication challenges and related responses.
+
+Remember:
+
+- Basic authentication encodes credentials using Base64.
+- Base64 encoding is not encryption.
+- Transport security is essential to protect credentials in transit.
+- A Basic authentication challenge does not independently establish a
+  vulnerability.
+
+Record the challenge scheme and relevant transport-security context.
+
+Do not collect or expose real credentials in evidence.
+
+## 5. Multi-Factor Authentication
+
+Identify MFA-related surfaces and inspect the authentication flow.
+
+Review:
+
+- Whether MFA is required after primary authentication
+- Whether MFA is consistently enforced
+- Whether verification challenges are associated with the correct account
+- Whether recovery codes or alternate verification methods exist
+- Whether the application exposes distinct authentication states
+- Whether MFA-related endpoints appear in client-side code
+
+Potential weaknesses include:
+
+- MFA enforcement inconsistencies
+- Account or challenge binding weaknesses
+- Insecure recovery workflows
+- Incomplete authentication state transitions
+- Remember-me behavior that bypasses expected controls
+
+Do not attempt MFA fatigue, OTP guessing, recovery-code guessing, or
+unauthorized account access.
+
+Only use an explicitly authorized test account for controlled validation.
+
+## 6. Remember-Me Functionality
+
+Inspect remember-me controls and related cookies.
+
+Record:
+
+- Cookie name
+- Secure attribute
+- HttpOnly attribute
+- SameSite attribute
+- Domain and Path scope
+- Expiry and Max-Age
+- Whether the cookie appears persistent
+- Whether its value changes across observed authentication states
+
+Review whether the application appears to distinguish ordinary session
+cookies from persistent authentication tokens.
+
+Cookie names and attributes are indicators only. They do not establish
+token predictability, replayability, or session fixation.
+
+Never expose cookie values in findings or logs.
+
+## 7. Password Reset and Account Recovery
+
+Inspect the reset workflow without initiating changes to accounts.
+
+Review:
+
+- Reset request and completion endpoints
+- Identity fields used to request recovery
+- Token-like fields and URL parameters
+- Redirect behavior
+- Host-related request headers
+- Token expiry indicators
+- Whether reset links appear associated with a particular account
+- Whether the application exposes account-existence differences
+
+Potential weaknesses include:
+
+- Predictable or insufficiently random reset tokens
+- Tokens not associated with the correct account
+- Missing token expiry
+- Reusable reset tokens
+- Host-header or forwarded-host trust issues
+- Account enumeration through reset responses
+
+### Host-header considerations
+
+Observe whether absolute reset URLs appear to depend on:
+
+- Host
+- X-Forwarded-Host
+- Other proxy-related host headers
+
+Do not poison real users' reset links or send recovery messages to
+third parties.
+
+Any controlled header variation requires explicit authorization and
+must use a test account and safe test workflow.
+
+Do not attempt account takeover.
+
+## 8. Session-Related Observations
+
+Use the shared cookie analyzer and session analyzer.
+
+Inspect:
+
+- Session-cookie candidates
+- Secure and HttpOnly attributes
+- SameSite behavior
+- Cookie scope
+- Persistent cookie lifetime
+- Cookie changes across authentication states
+
+A changed session-cookie value may indicate rotation, but does not prove
+that the previous session was invalidated.
+
+Session invalidation requires a separate authorized validation step.
+
+Do not replay session tokens or access another user's account.
+
+## 9. Evidence Requirements
+
+For each observation, retain:
+
+- Target and endpoint
+- Test context and authorization basis
+- Request method
+- Sanitized request characteristics
+- HTTP status code
+- Relevant response headers
+- Sanitized response excerpt or fingerprint
+- Redirect behavior
+- Timing observations, where applicable
+- Baseline and candidate identifiers
+- Repetition count
+- Analyzer output
+- Limitations and alternative explanations
+
+Never store raw passwords, session tokens, reset tokens, OTPs, or
+unredacted authentication cookies in ordinary evidence or logs.
+
+Use the shared EvidenceStore and FindingStore.
+
+Do not create a finding solely because a keyword, cookie name, or response
+difference was detected.
+
+## 10. Finding Classification
+
+Use the project's standard finding statuses:
+
+- OBSERVED
+- HYPOTHESIS
+- CANDIDATE
+- NEEDS_MANUAL_VALIDATION
+- CONFIRMED
+- DISPROVED
+- BLOCKED
+- OUT_OF_SCOPE
+- FAILED
+- SKIPPED
+
+Examples:
+
+- Login form discovered: OBSERVED
+- Different responses for two identities: CANDIDATE
+- Repeatable account-existence disclosure: requires contextual validation
+- Missing Secure attribute: OBSERVED security configuration issue
+- Confirmed authentication weakness: requires independent validation
+  and supporting evidence
+
+Automated response analysis must not independently mark an authentication
+vulnerability as CONFIRMED.
+
+## 11. Manual Checkpoints
+
+When additional validation is required, create a manual checkpoint containing:
+
+1. Exact endpoint and test context
+2. Reason for the checkpoint
+3. Specific observations already collected
+4. Safe validation steps
+5. Evidence to capture
+6. Expected outcomes
+7. Stop conditions
+8. Conditions required to resume the investigation
+
+Continue independent assessment tasks while a branch waits for manual input.
+
+## 12. Automation Boundaries
+
+V1 automation may:
+
+- Discover authentication-related forms and endpoints
+- Classify authentication surfaces
+- Analyze supplied authentication responses
+- Compare controlled response samples
+- Identify cookie security attributes
+- Compare observed session-cookie states
+- Identify MFA and password-reset indicators
+- Generate evidence-backed investigation hypotheses
+
+V1 automation must not:
+
+- Brute-force credentials
+- Perform password spraying
+- Conduct credential stuffing
+- Enumerate large username lists
+- Guess OTPs or recovery codes
+- Attempt account takeover
+- Modify real account credentials
+- Trigger destructive account lockouts
+- Send password-reset messages to third parties
+- Replay another user's session
+- Automatically confirm vulnerabilities from heuristic indicators
+
+## 13. Cross-Module Correlations
+
+Share relevant observations with other modules when appropriate:
+
+- Authentication + CSRF:
+  Evaluate whether state-changing actions rely on authenticated browser
+  credentials and whether CSRF protections are present.
+
+- Authentication + Clickjacking:
+  Identify sensitive authentication or account actions that may be
+  exposed through framing.
+
+- Authentication + CORS:
+  Assess whether cross-origin response access could expose authenticated
+  application data under the observed browser conditions.
+
+- Authentication + WebSockets:
+  Inspect whether WebSocket authentication and session handling are
+  consistent with the application's ordinary authentication model.
+
+Correlations create investigation hypotheses, not automatic findings.
+
+## 14. Stop Conditions
+
+Stop an authentication investigation branch when:
+
+- The target or endpoint is outside approved scope.
+- Required authorization is absent or unclear.
+- Testing risks account lockout or service disruption.
+- A test would affect another user's account.
+- Sensitive credentials or tokens would be exposed.
+- The application returns unexpected behavior that makes further testing
+  unsafe.
+- The evidence is insufficient to justify the next test.
+
+Record the reason and preserve collected evidence.

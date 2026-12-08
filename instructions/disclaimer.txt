@@ -1,0 +1,35 @@
+SILVERSURF — AUTHORIZED USE DISCLAIMER
+=====================================
+
+Silversurf is intended exclusively for authorized security assessments,
+penetration testing, educational labs, and controlled environments.
+
+The author will not claim any responsibility for misuse of this
+software or for actions performed against systems without proper
+authorization.
+
+You are solely responsible for ensuring that:
+
+- You have explicit permission to assess the target systems.
+- Every target, host, domain, and network is within the authorized scope.
+- Your testing complies with applicable laws, regulations, and
+  engagement rules.
+- Potentially intrusive actions are approved before execution.
+- You handle collected data, credentials, and evidence responsibly.
+
+IMPORTANT
+---------
+
+This disclaimer does not grant authorization to test any system.
+
+Silversurf must enforce explicit scope validation and user consent
+independently of this disclaimer.
+
+Discovered hosts, subdomains, redirects, and network ranges must not
+automatically become authorized targets.
+
+Do not run scans, probes, or security tests against systems for which
+you do not have explicit authorization.
+
+By continuing, you acknowledge responsibility for your use of
+Silversurf and the consequences of actions performed with it.

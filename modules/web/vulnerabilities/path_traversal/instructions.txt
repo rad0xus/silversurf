@@ -1,0 +1,359 @@
+# Path Traversal — Investigation Instructions
+
+## 1. Purpose
+
+Investigate whether user-controlled input can influence filesystem path resolution and access resources outside the application's intended directory.
+
+Path traversal may occur when an application:
+- Reads files using user-controlled paths.
+- Downloads files based on supplied filenames.
+- Includes templates or application resources.
+- Retrieves images, documents, or attachments.
+- Extracts archives.
+- Processes user-supplied file references.
+- Resolves paths using insufficient canonicalization or validation.
+
+A path-like parameter is an investigation lead, not proof of a vulnerability.
+
+## 2. Investigation prerequisites
+
+Before testing:
+
+1. Confirm the target origin and endpoint are in scope.
+2. Identify the input parameter and its location.
+3. Determine how the application uses the supplied value.
+4. Establish the expected resource directory or path boundary where known.
+5. Record the baseline request and response.
+6. Obtain explicit approval before active testing.
+
+Prefer a harmless, known test resource in an authorized environment.
+
+Do not attempt arbitrary sensitive file reads.
+
+## 3. Identify file-related inputs
+
+Inspect:
+
+- URL query parameters.
+- Form fields.
+- JSON request properties.
+- HTTP headers.
+- File download endpoints.
+- Image and document retrieval features.
+- Template and page selection parameters.
+- Archive extraction features.
+- Export and report generation endpoints.
+- Application routes that accept filenames or resource identifiers.
+
+Common parameter names include:
+
+- file
+- filename
+- filepath
+- path
+- document
+- download
+- attachment
+- template
+- page
+- resource
+- directory
+- folder
+- image
+- avatar
+
+Names are heuristic indicators only. Applications may use unrelated parameter names for file operations.
+
+## 4. Understand the path resolution context
+
+Determine, where possible:
+
+- Whether the application expects a filename or a full path.
+- Whether paths are relative or absolute.
+- Whether the application uses POSIX or Windows path semantics.
+- Whether a fixed base directory is prepended.
+- Whether the application canonicalizes paths.
+- Whether validation occurs before or after decoding.
+- Whether file extensions are appended automatically.
+- Whether the endpoint uses a framework or library that normalizes paths.
+- Whether symbolic links or archive extraction affect the path boundary.
+
+Do not assume that a path is safe merely because it begins with an expected directory prefix.
+
+String-prefix checks can be insufficient when directory boundaries and canonical paths are not handled correctly.
+
+## 5. Path traversal syntax
+
+Recognize the following categories when analyzing supplied values or authorized test observations.
+
+### Parent-directory components
+
+- ../
+- ..\
+
+### Platform differences
+
+- POSIX separators: /
+- Windows separators: \
+- Mixed separators.
+
+### Absolute paths
+
+- POSIX-style absolute paths.
+- Windows drive paths.
+- UNC paths.
+
+### Encoding variations
+
+- URL-encoded separators.
+- Encoded dot characters.
+- Double-encoded values.
+- Mixed encoded and unencoded components.
+
+### Path normalization
+
+- Repeated separators.
+- Nested directory components.
+- Current-directory components.
+- Canonicalization differences.
+
+### Extension handling
+
+- Automatically appended extensions.
+- Extension allowlists.
+- Extension checks performed before decoding.
+- Null-byte behavior in legacy components.
+
+These categories describe parsing and normalization behaviors. Their presence alone does not demonstrate that an application can escape its intended directory.
+
+## 6. Controlled validation methodology
+
+Use a narrow, evidence-driven process.
+
+### A. Baseline
+
+Capture the legitimate request and response.
+
+Record:
+
+- Endpoint and method.
+- Parameter name and location.
+- Original parameter value.
+- Expected resource.
+- Response status and content type.
+- Response length and relevant application behavior.
+
+### B. Identify the expected boundary
+
+Determine the intended resource directory or file-selection boundary.
+
+If this cannot be established, record the uncertainty rather than assuming a filesystem layout.
+
+### C. Form a specific hypothesis
+
+Examples:
+
+- The application may decode input after performing validation.
+- The application may use an unsafe string-prefix check.
+- The application may interpret Windows separators differently.
+- The application may append an extension after validation.
+- The application may normalize paths inconsistently.
+
+Each hypothesis should identify the exact behavior being investigated.
+
+### D. Minimal controlled variation
+
+With explicit approval, test one hypothesis at a time.
+
+Use a harmless, known test file or an application-provided resource.
+
+Keep the number of requests small.
+
+Do not combine encoding, separator, extension, and normalization variations into one request when the result would be ambiguous.
+
+### E. Verify the result
+
+Determine whether the application accessed a resource outside the intended boundary.
+
+A changed response status, error message, or response length is not sufficient proof.
+
+Use authorized application-side logs or a controlled test resource when available.
+
+### F. Stop and preserve evidence
+
+Stop if the test unexpectedly exposes sensitive content, accesses an unintended resource, or risks modifying application data.
+
+Do not continue exploring the filesystem.
+
+## 7. Encoding and normalization analysis
+
+When reviewing behavior, distinguish:
+
+- URL decoding.
+- Repeated decoding.
+- Separator normalization.
+- Dot-segment normalization.
+- Absolute-path handling.
+- Application-level path validation.
+- Filesystem canonicalization.
+
+Validation before decoding may behave differently from validation after decoding.
+
+Repeated encoding may expose inconsistent processing between layers.
+
+Do not assume that every server, framework, proxy, and operating system applies the same decoding or normalization rules.
+
+Record the exact input representation and the observed application behavior.
+
+## 8. Extension and null-byte considerations
+
+Inspect whether an application:
+
+- Appends a file extension.
+- Restricts accepted extensions.
+- Validates the extension before decoding.
+- Uses the extension to determine a resource type.
+- Relies on legacy null-byte termination behavior.
+
+Null-byte behavior is platform- and implementation-dependent. Modern runtimes generally reject or handle null bytes differently from older components.
+
+Do not classify null-byte injection as a vulnerability without evidence of the actual application behavior.
+
+Null-byte testing must be explicitly approved and must not target destructive operations.
+
+## 9. Response analysis
+
+Compare the candidate response with the baseline.
+
+Useful observations include:
+
+- Status-code changes.
+- Content-type changes.
+- Response-length differences.
+- Error-message changes.
+- File-specific content markers.
+- Application-generated error pages.
+- Redirect behavior.
+- Timing differences.
+
+Normalize dynamic values before comparing responses.
+
+A generic server error does not confirm traversal.
+
+A response containing file-like content does not prove traversal unless the content can be attributed to the controlled test resource and the intended path boundary.
+
+Avoid retaining sensitive response bodies.
+
+## 10. Evidence requirements
+
+Record:
+
+- Target origin and endpoint.
+- Scope and consent references.
+- Parameter name and location.
+- Baseline request and response.
+- Exact test variation.
+- Encoding and normalization details.
+- Expected resource boundary.
+- Observed application behavior.
+- Response comparison.
+- Verification method.
+- Cleanup result, if applicable.
+
+Redact:
+
+- Authentication cookies.
+- Authorization headers.
+- Session identifiers.
+- Personal information.
+- Sensitive file contents.
+- Internal secrets.
+
+Store only the minimum response excerpt needed to support the investigation.
+
+## 11. Finding classification
+
+OBSERVED:
+A file-related input or resource-selection operation was identified.
+
+HYPOTHESIS:
+The application's path handling may permit traversal beyond its intended boundary.
+
+CANDIDATE:
+A controlled observation suggests that path validation or normalization may be bypassable.
+
+NEEDS_MANUAL_VALIDATION:
+The actual filesystem access or boundary violation has not been independently verified.
+
+CONFIRMED:
+An authorized test demonstrates access to a controlled resource outside the intended directory boundary.
+
+DISPROVED:
+Evidence demonstrates that the tested path handling prevents the suspected traversal condition.
+
+BLOCKED:
+Testing could not proceed because of scope, consent, access, or environmental restrictions.
+
+Do not promote a finding based solely on suspicious parameter names, traversal-looking input, error messages, or response differences.
+
+## 12. Cross-module correlations
+
+### Web discovery
+
+Use discovered routes, forms, query parameters, and JavaScript references to identify candidate file-related inputs.
+
+### Authentication
+
+Determine whether file access requires authentication and whether authorization is enforced for the requested resource.
+
+### Access control
+
+A user may access an unintended file through an authorization weakness without path traversal. Keep the two hypotheses distinct.
+
+### Web cache deception
+
+Compare path normalization and routing behavior where relevant. Do not assume a cache discrepancy proves filesystem traversal.
+
+### SSRF
+
+A URL-fetching feature may expose server-side request behavior rather than filesystem path resolution. Classify the underlying operation correctly.
+
+## 13. Automation boundaries
+
+V1 automation may:
+
+- Identify file-related input names.
+- Analyze supplied parameter values for path syntax.
+- Identify encoding and separator variations.
+- Detect absolute and relative path indicators.
+- Generate a bounded set of syntactic variants for manual planning.
+- Compare supplied baseline and candidate responses.
+- Create manual validation checkpoints.
+
+V1 automation must not:
+
+- Read arbitrary operating-system files.
+- Enumerate sensitive filesystem locations.
+- Retrieve application secrets or credentials.
+- Automatically submit traversal variants.
+- Perform recursive filesystem exploration.
+- Modify or delete files.
+- Extract arbitrary server-side files.
+- Treat a generated variant as a confirmed vulnerability.
+
+## 14. Investigation stop conditions
+
+Stop or request user input when:
+
+- The endpoint is outside approved scope.
+- The expected resource boundary is unknown and testing could expose sensitive files.
+- A response unexpectedly contains sensitive information.
+- The test could modify or delete application data.
+- The operation involves archive extraction or other potentially destructive processing.
+- A redirect leaves the approved scope.
+- The application returns evidence of unintended access.
+- Further testing would require arbitrary file reads.
+
+Preserve existing evidence and document the reason for stopping.
+
+Do not silently expand scope or continue filesystem exploration.

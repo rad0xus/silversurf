@@ -1,0 +1,530 @@
+SERVER-SIDE REQUEST FORGERY (SSRF)
+=================================
+
+PURPOSE
+-------
+
+Identify application features that may cause the server to make requests
+to user-controlled destinations.
+
+SSRF occurs when an application retrieves a resource or makes a network
+request based on attacker-controlled input, and the resulting behavior
+creates an unintended security boundary violation.
+
+A URL parameter alone does not establish SSRF.
+
+The investigation must establish:
+
+1. An input controlled by the user.
+2. Server-side processing of that input as a destination or resource.
+3. Observable evidence that the server performs the request.
+4. A meaningful security impact or trust-boundary violation.
+
+Do not classify an ordinary redirect or client-side navigation as SSRF.
+
+
+1. UNDERSTAND THE INPUT SURFACE
+-------------------------------
+
+Look for application functionality that accepts or processes URLs,
+hostnames, network destinations, or resource references.
+
+Common examples:
+
+- Image URL imports and remote image previews.
+- PDF or document generation from supplied URLs.
+- Webhook configuration and callback URLs.
+- URL preview and metadata extraction.
+- Remote file imports and downloads.
+- RSS/feed readers.
+- External resource proxies.
+- URL-based screenshot services.
+- Avatar or profile image retrieval.
+- Integration endpoints.
+- Server-side rendering of remote resources.
+- Notification and callback functionality.
+
+Inspect:
+
+- Query parameters.
+- Form fields.
+- JSON request bodies.
+- XML or other structured input.
+- HTTP headers.
+- Cookies.
+- API endpoints discovered through JavaScript.
+- Application documentation and error messages.
+
+Names such as url, uri, link, src, image, callback, webhook, endpoint,
+fetch, proxy, import, and destination are useful discovery hints.
+
+A parameter name is not proof that the application makes a server-side
+request.
+
+Record the exact endpoint, HTTP method, parameter location, observed
+value format, authentication requirement, and application feature.
+
+
+2. UNDERSTAND THE REQUEST FLOW
+------------------------------
+
+Determine how the application uses the supplied value.
+
+Questions to investigate:
+
+- Does the application fetch the supplied URL?
+- Does it only validate or store the URL?
+- Does the browser navigate to the supplied destination?
+- Does a backend worker retrieve the resource asynchronously?
+- Does the application fetch the URL immediately or after a delay?
+- Does it follow redirects?
+- Does it parse the response or merely retrieve it?
+- Does the feature require authentication?
+- Does the application accept only particular schemes?
+- Does it restrict destinations or enforce an allowlist?
+
+Distinguish these behaviors:
+
+A. Client-side navigation:
+   The browser follows a URL. This may indicate an open redirect.
+
+B. Server-side retrieval:
+   The backend makes a request to retrieve the supplied resource.
+   This may provide an SSRF investigation path.
+
+C. URL storage:
+   The application stores the supplied value without fetching it.
+   This alone is not SSRF.
+
+D. Asynchronous retrieval:
+   A background worker processes the URL. Immediate response behavior
+   may not reveal the complete result.
+
+Do not assume that a URL is fetched merely because the application
+accepts or displays it.
+
+
+3. ESTABLISH A BASELINE
+----------------------
+
+Before testing, record normal application behavior.
+
+Capture:
+
+- Exact request method and endpoint.
+- Relevant request parameters and headers.
+- Authentication context.
+- Normal response status and headers.
+- Response body or a sanitized excerpt.
+- Redirect behavior.
+- Response timing.
+- Any visible processing status or generated resource.
+- Whether the feature is synchronous or asynchronous.
+
+Repeat baseline observations when timing or asynchronous processing
+could affect the result.
+
+Use the shared HTTP client and response analyzer.
+
+Do not interpret a timeout, generic error, or changed response length
+as proof of SSRF.
+
+Preserve the original request and response as evidence.
+
+
+4. CONTROLLED VALIDATION
+------------------------
+
+Active testing requires explicit user approval.
+
+Before each active test, show:
+
+- Exact target and endpoint.
+- Exact request and modified input.
+- Why the test is relevant.
+- Expected network activity.
+- Expected noise and possible side effects.
+- Whether an external OAST provider will receive interactions.
+- Where the resulting evidence will be stored.
+
+Use only an explicitly configured OAST provider when external
+interaction testing is approved.
+
+Use a unique, unpredictable identifier for each test so that an
+observed interaction can be correlated with the exact request.
+
+Preferred validation sequence:
+
+1. Confirm the application feature and input.
+2. Establish normal behavior.
+3. Use a controlled, unique OAST identifier if approved.
+4. Submit the smallest possible change to the relevant input.
+5. Observe the application's response.
+6. Check the configured provider for correlated interactions.
+7. Record interaction type and timestamp.
+8. Repeat only when necessary to rule out unrelated activity.
+9. Correlate the result with the original request and evidence.
+
+A DNS interaction indicates that a system performed a DNS lookup.
+It does not independently prove that the application retrieved an
+HTTP resource.
+
+An HTTP or HTTPS interaction is stronger evidence of an outbound
+request, but attribution must still be established.
+
+Consider whether the interaction could originate from:
+
+- A security scanner.
+- A browser extension.
+- A reverse proxy.
+- A link-preview service.
+- A third-party integration.
+- An unrelated background worker.
+- Another test using the same identifier.
+
+Do not claim confirmed SSRF solely because an OAST interaction exists.
+
+
+5. URL PARSING AND VALIDATION
+-----------------------------
+
+Applications may parse, normalize, validate, and resolve URLs
+differently.
+
+During manual investigation, consider:
+
+- Scheme validation.
+- Hostname parsing.
+- Port restrictions.
+- URL credentials.
+- Encoded characters.
+- Repeated percent-decoding.
+- IPv4 and IPv6 representation.
+- DNS resolution behavior.
+- Redirect handling.
+- Differences between application and HTTP-client parsers.
+- Allowlist and denylist implementation.
+- Validation before versus after normalization.
+
+Alternative representations can reveal parser discrepancies.
+
+However:
+
+- Do not automatically generate or submit large payload lists.
+- Do not assume a parser discrepancy is exploitable.
+- Do not treat an unusual URL representation as a bypass without
+  observing the application's actual behavior.
+- Do not resolve or connect to arbitrary destinations as part of
+  passive analysis.
+
+Record the exact representation accepted by the application and
+the observed processing behavior.
+
+
+6. INTERNAL ADDRESS AND NETWORK BOUNDARIES
+------------------------------------------
+
+Private, loopback, link-local, and internal hostnames are useful
+classification indicators.
+
+They do not establish that a destination is reachable or that
+the application will access it.
+
+Potentially relevant address categories include:
+
+- Loopback addresses.
+- Private IPv4 ranges.
+- IPv6 loopback and private ranges.
+- Link-local addresses.
+- Unspecified addresses.
+- Internal DNS names.
+- Environment-specific internal hostnames.
+
+Important distinctions:
+
+- A hostname resolving to a private address is not automatically
+  proof of SSRF.
+- A private address appearing in an input is not proof of a request.
+- DNS resolution and connection behavior may differ.
+- Network access restrictions may exist outside application code.
+- A request may be blocked by a proxy, firewall, or egress policy.
+
+V1 RESTRICTION:
+
+Do not automatically:
+
+- Scan internal subnets.
+- Probe internal services.
+- Access cloud metadata endpoints.
+- Request arbitrary loopback destinations.
+- Enumerate internal hostnames.
+- Test internal ports.
+- Retrieve local files.
+- Attempt access to administrative interfaces.
+
+Internal-network validation requires a separately approved,
+explicitly scoped test plan. It is not part of default SSRF automation.
+
+
+7. REDIRECTS AND OPEN REDIRECTS
+-------------------------------
+
+Redirect behavior can complicate SSRF analysis.
+
+Determine:
+
+- Whether the application follows redirects.
+- Whether destination validation occurs before or after redirects.
+- Whether redirect destinations are revalidated.
+- Whether the redirect changes the hostname or scheme.
+- Whether a redirect is followed by the backend or browser.
+
+A user-controlled redirect destination may indicate an open redirect.
+
+An application that retrieves a supplied URL and follows its redirects
+may introduce an SSRF-related trust-boundary issue.
+
+Keep these findings separate:
+
+OPEN REDIRECT:
+The browser or client is redirected to an unintended destination.
+
+SSRF:
+The server makes an unintended request to a destination controlled
+or influenced by the user.
+
+A redirect-related observation alone is insufficient to confirm SSRF.
+
+
+8. REFERER-BASED SSRF
+---------------------
+
+Some applications use the Referer header to retrieve, validate, or
+process external resources.
+
+Inspect whether:
+
+- The application consumes the Referer value.
+- A backend component makes a request based on that value.
+- The value is trusted without appropriate validation.
+- A proxy or intermediary modifies the header.
+- The observed behavior is actually browser navigation or analytics.
+
+Do not assume that the presence of a Referer header creates an SSRF
+condition.
+
+Any active header modification requires explicit approval and must
+remain limited to the authorized application.
+
+
+9. OAST PROVIDER REQUIREMENTS
+----------------------------
+
+OAST is optional and disabled unless explicitly configured.
+
+Requirements:
+
+- Use a provider controlled by or explicitly approved by the user.
+- Use HTTPS for the configured provider endpoint.
+- Generate a unique token per test.
+- Associate each token with a target, endpoint, and investigation branch.
+- Record the interaction type and timestamp.
+- Preserve provider evidence references where available.
+- Avoid storing provider credentials or API secrets in findings.
+- Do not expose tokens unnecessarily in logs or reports.
+- Respect provider retention and usage limits.
+
+Silversurf's OAST manager generates local callback identifiers and
+records supplied interaction observations.
+
+It does not contact the provider, create remote sessions, or
+independently verify provider events.
+
+An interaction must be attributed to the relevant test before it
+supports a finding.
+
+Absence of an interaction does not disprove SSRF. Possible explanations
+include filtering, asynchronous processing, DNS caching, delayed jobs,
+network restrictions, or an incorrect input hypothesis.
+
+
+10. V1 AUTOMATION BOUNDARIES
+----------------------------
+
+AUTOMATE:
+
+- Discover URL-like inputs from existing application observations.
+- Identify likely URL-related parameter names.
+- Analyze supplied URL syntax locally.
+- Identify private, loopback, link-local, and internal-hostname indicators.
+- Identify possible callback, webhook, import, and fetch functionality.
+- Record endpoint, method, parameter location, and evidence references.
+- Generate a controlled OAST identifier after explicit approval.
+- Record manually supplied or provider-integrated OAST interactions.
+- Correlate observations with the relevant investigation branch.
+
+DO NOT AUTOMATE BY DEFAULT:
+
+- Internal network scanning.
+- Cloud metadata requests.
+- Arbitrary loopback requests.
+- Internal port enumeration.
+- Local file retrieval.
+- Large URL payload lists.
+- Redirect-chain bypass attempts.
+- DNS rebinding campaigns.
+- Blind scheme or parser fuzzing.
+- Credential or token extraction.
+- Access to internal administrative services.
+
+The default workflow is discovery and evidence collection, followed
+by a controlled manual validation checkpoint.
+
+
+11. EVIDENCE REQUIREMENTS
+-------------------------
+
+Maintain separate evidence for:
+
+A. INPUT DISCOVERY
+   - Target and endpoint.
+   - HTTP method.
+   - Parameter name and location.
+   - Relevant application feature.
+   - Original observed value, sanitized as necessary.
+
+B. CONTROLLED TEST
+   - Approval reference.
+   - Exact test identifier.
+   - Exact modified input.
+   - Request and response evidence.
+   - Timestamp.
+   - Relevant redirect behavior.
+
+C. OUT-OF-BAND OBSERVATION
+   - OAST provider.
+   - Unique identifier.
+   - DNS, HTTP, HTTPS, or unknown interaction.
+   - Observation timestamp.
+   - Provider evidence reference.
+   - Correlation with the submitted request.
+
+D. IMPACT AND VALIDATION
+   - What the server demonstrably accessed.
+   - Whether the destination was controlled and authorized.
+   - What security boundary was crossed.
+   - Whether the behavior was reproducible.
+   - Limitations and alternative explanations.
+
+Never store provider API keys, authentication secrets, or unnecessary
+sensitive response content in ordinary evidence metadata.
+
+Do not persist raw URL credentials or sensitive query values in
+findings.
+
+
+12. FINDING CLASSIFICATION
+--------------------------
+
+Use the shared finding lifecycle.
+
+OBSERVED:
+A URL-like input or relevant application feature was identified.
+
+HYPOTHESIS:
+Evidence suggests the application may perform server-side retrieval.
+
+CANDIDATE:
+A controlled test produced behavior consistent with server-side
+request processing, but attribution or impact remains incomplete.
+
+NEEDS_MANUAL_VALIDATION:
+A human must verify the request flow, interaction attribution,
+or security impact.
+
+CONFIRMED:
+Server-side request behavior and the relevant security impact have
+been independently validated with sufficient evidence.
+
+DISPROVED:
+The investigated behavior was shown not to represent the proposed
+SSRF condition.
+
+BLOCKED:
+Validation could not proceed because of authorization, network,
+provider, or application restrictions.
+
+Do not mark a finding CONFIRMED based only on:
+
+- A URL parameter.
+- A private IP address in an input.
+- A timeout.
+- An application error.
+- A DNS interaction without adequate attribution.
+- A redirect.
+- A static code or parameter-name heuristic.
+
+
+13. CROSS-CORRELATION
+---------------------
+
+SSRF investigations may correlate with:
+
+OPEN REDIRECT:
+A redirect feature may be involved in a server-side retrieval chain.
+Verify which component follows the redirect.
+
+URL PARSER DISCREPANCY:
+Different parsing or normalization behavior may affect destination
+validation. Preserve the exact input and observed interpretation.
+
+AUTHENTICATION:
+A URL-fetching feature may require an authenticated session.
+Record the authorization context without exposing credentials.
+
+WEB CACHE:
+A retrieved resource may be cached. Keep cache behavior separate
+from the SSRF finding unless a meaningful relationship is established.
+
+ACCESS CONTROL:
+A URL-import or preview feature may be restricted by role or ownership.
+Do not assume access-control weaknesses from SSRF indicators.
+
+Correlations create investigation branches, not automatic findings.
+
+
+14. STOP CONDITIONS
+-------------------
+
+Stop testing when:
+
+- The target or destination is outside explicit scope.
+- The required approval has not been obtained.
+- The test could access sensitive internal resources.
+- A request could trigger destructive or persistent behavior.
+- The OAST provider is not configured or authorized.
+- The application begins making unexpected requests.
+- The test produces evidence sufficient for the agreed validation goal.
+- Further testing would exceed the approved impact or noise level.
+
+Do not escalate from a harmless controlled interaction to internal
+resource access without a separate authorization decision.
+
+
+15. PENTESTER CHECKLIST
+-----------------------
+
+[ ] Identify a feature that accepts a URL or resource reference.
+[ ] Identify the exact endpoint, method, and input location.
+[ ] Determine whether the behavior is client-side or server-side.
+[ ] Capture normal application behavior.
+[ ] Review URL parsing and validation.
+[ ] Check whether redirects are followed.
+[ ] Identify relevant trust boundaries.
+[ ] Obtain explicit approval before active validation.
+[ ] Use a unique controlled OAST identifier if approved.
+[ ] Correlate interactions with the exact test.
+[ ] Preserve sanitized request, response, and provider evidence.
+[ ] Separate SSRF from open redirect and parser discrepancies.
+[ ] Record limitations and alternative explanations.
+[ ] Stop at the authorized validation boundary.

@@ -1,0 +1,32 @@
+Use approved test queries and avoid destructive mutations or bulk data access.
+
+GRAPHQL ASSESSMENT METHODOLOGY
+==============================
+
+Scope and authorization
+
+- Test only approved GraphQL endpoints and accounts.
+- Discovery may identify endpoints from HTML, JavaScript, service metadata, and conventional in-scope URLs.
+- Do not enumerate bulk IDs, run destructive mutations, or alter application state.
+
+Passive analysis
+
+- Analyze already obtained GraphQL responses and introspection JSON without sending additional queries.
+- Inspect schemas for sensitive field names, privileged operations, subscriptions, directives, and object-level authorization hints.
+- Treat introspection availability as an observation, not proof of vulnerability.
+
+Authorization
+
+- Compare only controlled own-account test roles if an approved active workflow is provided.
+- Object-level authorization hypotheses require differing identities and explicit evidence.
+- Do not infer access-control failures from a schema alone.
+
+Related risks
+
+- Authentication controls, CSRF protections, WebSockets, and cache behavior may provide supporting context.
+- Correlate evidence into hypotheses and manual checkpoints, never confirmed findings by keyword alone.
+
+Stop conditions
+
+- Stop on unexpected data volume, errors indicating instability, out-of-scope endpoints, or missing authorization.
+- Preserve evidence and document exact queries, roles, endpoints, and observations for manual validation.

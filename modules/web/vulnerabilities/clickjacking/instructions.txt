@@ -1,0 +1,226 @@
+CLICKJACKING — INVESTIGATION INSTRUCTIONS
+
+PURPOSE
+Identify pages containing interactive or sensitive user actions, assess whether those pages can be embedded by an untrusted origin, and determine whether an attacker could use framing and visual deception to induce an unintended action.
+
+A missing framing header alone is not proof of a clickjacking vulnerability. Confirmation requires evaluating the actual browser behavior and the application's user interaction.
+
+1. INITIAL SURFACE DISCOVERY
+
+Identify pages containing:
+- Authentication and login controls.
+- Account management actions.
+- Password or security setting changes.
+- Financial or payment actions.
+- State-changing forms.
+- Other interactive controls that could produce meaningful consequences.
+
+Use the passive HTML detector to identify forms, buttons, links, and input controls.
+
+Record:
+- Page URL.
+- Control type and visible text.
+- Associated form action and method.
+- Potentially sensitive action indicators.
+- Whether the page contains iframe elements.
+
+Treat text and element-name matching as heuristic classification only. A control classified as sensitive is not necessarily exploitable.
+
+2. FRAMING HEADER ANALYSIS
+
+Inspect the HTTP response for:
+
+A. X-Frame-Options
+
+Recognized directives:
+- DENY: prevents framing.
+- SAMEORIGIN: permits framing by the same origin.
+- ALLOW-FROM: obsolete and inconsistently supported.
+
+Check for:
+- Missing header.
+- Invalid values.
+- Multiple or conflicting values.
+- Differences between responses for different application routes.
+
+Do not assume that the presence of an arbitrary X-Frame-Options value provides protection.
+
+B. Content-Security-Policy
+
+Inspect the enforced Content-Security-Policy header for frame-ancestors.
+
+Important source expressions:
+- 'none': prevents all framing.
+- 'self': permits framing by the same origin.
+- Explicit origins: restrict framing to the specified origins.
+- *: permits framing by any origin.
+
+Also inspect:
+- Multiple CSP policies.
+- Duplicate frame-ancestors directives.
+- Invalid or malformed directives.
+- Content-Security-Policy-Report-Only.
+
+A report-only policy does not enforce framing restrictions.
+
+C. Header precedence
+
+Modern browsers prioritize CSP frame-ancestors over X-Frame-Options when both are present.
+
+Therefore:
+- Do not treat X-Frame-Options as effective protection when an enforced CSP policy permits broader framing.
+- Compare the effective policies rather than reporting header presence alone.
+- Validate actual browser behavior.
+
+3. APPLICATION AND INTERACTION ANALYSIS
+
+For a page that appears frameable, determine:
+
+- Does the page load inside a cross-origin iframe?
+- Does the application restrict framing through another mechanism?
+- Is the relevant action visible and interactable?
+- Does the action require authentication?
+- Does the browser send the user's existing session credentials?
+- Is there an additional confirmation step?
+- Does the action require a user gesture or a specific interaction sequence?
+- Does the action have meaningful security or account impact?
+
+Consider:
+- Single-click actions.
+- Multistep actions.
+- Confirmation dialogs.
+- Sensitive settings.
+- Forms with automatically populated values.
+- UI state changes that affect the action's availability.
+
+Do not infer exploitability merely because a page renders inside an iframe.
+
+4. FRAME-BUSTING AND BROWSER BEHAVIOR
+
+Review client-side protections where relevant:
+
+- JavaScript frame-busting logic.
+- Checks involving window.top and window.self.
+- Frame restrictions or sandbox behavior.
+- Browser console errors.
+- CSP enforcement.
+- X-Frame-Options enforcement.
+
+Frame-busting scripts are not equivalent to reliable server-side framing protection.
+
+Do not assume a frame-busting script is effective without validating its actual behavior in the browser.
+
+5. MANUAL VALIDATION
+
+Automated checks must stop at identifying candidate pages and analyzing framing headers.
+
+For manual validation:
+- Use an authorized test account.
+- Use a controlled page hosted within the approved testing environment.
+- Do not target another user's session.
+- Do not perform irreversible actions.
+- Do not submit payments, delete accounts, change credentials, or modify security settings.
+- Prefer harmless actions or reversible test-state changes.
+- Obtain explicit consent before creating or hosting a framing demonstration.
+
+Record:
+- Tested page and origin.
+- Browser and relevant version.
+- Whether cross-origin framing succeeded.
+- Effective framing policy.
+- Whether the sensitive control was visible.
+- Whether the interaction was possible.
+- Whether the action required authentication or additional confirmation.
+- Reproducible observations and screenshots, with secrets redacted.
+
+6. EVIDENCE REQUIREMENTS
+
+Capture:
+- Original HTTP response headers.
+- X-Frame-Options values.
+- Enforced CSP and report-only CSP values.
+- frame-ancestors directive and effective source expressions.
+- Relevant page and control observations.
+- Browser validation results.
+- Relevant application interaction requirements.
+
+Do not store session cookies, authorization headers, passwords, or other secrets in ordinary evidence.
+
+A missing header or permissive policy is evidence of a framing configuration, not proof of a vulnerability.
+
+7. FINDING CLASSIFICATION
+
+Use the following distinctions:
+
+OBSERVED:
+An interactive control or relevant framing header was identified.
+
+HYPOTHESIS:
+A page appears potentially frameable and contains a potentially sensitive action.
+
+CANDIDATE:
+The available evidence suggests that framing and UI interaction may combine into a meaningful attack path.
+
+NEEDS_MANUAL_VALIDATION:
+Browser behavior or the actual interaction sequence has not been verified.
+
+CONFIRMED:
+Authorized browser testing demonstrates that an untrusted origin can frame the relevant page and induce a meaningful unintended action.
+
+DISPROVED:
+Browser validation demonstrates that the suspected attack path does not work under the tested conditions.
+
+BLOCKED:
+Validation could not proceed because of an environmental or access restriction.
+
+OUT_OF_SCOPE:
+The relevant page, origin, or action is outside the approved assessment scope.
+
+Do not mark a finding CONFIRMED based only on missing X-Frame-Options or CSP headers.
+
+8. CROSS-MODULE CORRELATION
+
+Correlate clickjacking observations with:
+
+AUTHENTICATION:
+Determine whether the framed page requires an authenticated session and whether browser credentials are sent.
+
+CSRF:
+Determine whether the action also has a CSRF weakness. Clickjacking and CSRF are distinct attack classes; one does not establish the other.
+
+CORS:
+Do not treat permissive CORS as proof of clickjacking. CORS controls cross-origin script access, whereas framing is governed by framing policies and browser behavior.
+
+SESSION ANALYSIS:
+Consider session expiration, authentication state, and additional confirmation requirements.
+
+9. AUTOMATION BOUNDARIES
+
+V1 automation may:
+- Identify interactive controls from supplied HTML.
+- Classify potentially sensitive controls using heuristic indicators.
+- Inspect X-Frame-Options.
+- Inspect CSP frame-ancestors.
+- Identify report-only policies.
+- Detect duplicate, invalid, or conflicting header values.
+- Produce evidence-backed candidate observations.
+- Create manual validation checkpoints.
+
+V1 automation must not:
+- Claim vulnerability confirmation from headers alone.
+- Automatically generate or host deceptive framing pages.
+- Automatically click controls or submit forms.
+- Change account settings or perform transactions.
+- Use third-party accounts or sessions.
+- Attempt to bypass browser protections automatically.
+
+10. INVESTIGATION STOP CONDITIONS
+
+Stop automated investigation when:
+- Passive surface discovery is complete.
+- Framing headers have been analyzed.
+- A manual browser validation checkpoint is required.
+- The relevant page or origin is outside scope.
+- Further testing would modify application state or cause irreversible effects.
+
+Preserve the investigation branch and its evidence so that manual validation can resume without repeating unrelated discovery.

@@ -1,1 +1,15 @@
-modules/nmap_result.txt
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+.venv/
+venv/
+.env
+
+workspaces/*
+!workspaces/.gitkeep
+
+*.log
+.pytest_cache/
+.coverage

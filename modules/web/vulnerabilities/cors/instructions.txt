@@ -1,0 +1,395 @@
+# Cross-Origin Resource Sharing (CORS) — Investigation Instructions
+
+## 1. Purpose
+
+Investigate whether the application's CORS policy allows an untrusted origin to read responses that should remain restricted to trusted origins.
+
+CORS is a browser-enforced mechanism controlling whether scripts from one origin can access responses from another origin.
+
+CORS is not a general server-side access-control mechanism and is not equivalent to CSRF protection.
+
+Do not classify a response as vulnerable merely because CORS headers are present or because an Origin value is reflected.
+
+## 2. Investigation prerequisites
+
+Before testing:
+
+1. Identify the confirmed HTTP or HTTPS origin.
+2. Identify the endpoint being investigated.
+3. Determine whether the endpoint returns sensitive or user-specific information.
+4. Record the baseline response without modifying the Origin header.
+5. Determine whether the endpoint requires authentication.
+6. Confirm that the exact endpoint and test variations are within the authorized scope.
+7. Obtain approval before sending controlled Origin variations.
+
+Prefer endpoints that expose meaningful application data over static assets, generic error pages, or public resources.
+
+Do not assume that a CORS issue on one endpoint applies to every endpoint on the host.
+
+## 3. Understand the relevant headers
+
+### Access-Control-Allow-Origin
+
+Specifies which origin may access the response through browser CORS enforcement.
+
+Common values:
+
+- A specific origin, such as https://example.com
+- A wildcard (*)
+- null
+
+Inspect whether the server:
+
+- Returns a fixed trusted origin.
+- Reflects the supplied Origin.
+- Accepts null.
+- Uses unsafe prefix or suffix matching.
+- Accepts origins through an overly broad regular expression.
+- Trusts insecure HTTP origins.
+- Allows an origin hosted on a subdomain that may be untrusted.
+
+A reflected Origin is an indicator requiring further investigation, not proof of impact.
+
+### Access-Control-Allow-Credentials
+
+Indicates whether browser requests may include credentials and expose credentialed responses to an authorized cross-origin script.
+
+The value must be the literal lowercase token:
+
+true
+
+A wildcard Access-Control-Allow-Origin value cannot authorize credentialed cross-origin reads in browsers.
+
+Do not infer credentialed access merely from the presence of authentication cookies in a request.
+
+### Access-Control-Allow-Methods
+
+Describes methods permitted by the CORS preflight response.
+
+Record the methods and compare them with the application's actual endpoint behavior.
+
+A method listed here does not prove that the endpoint accepts or processes it.
+
+### Access-Control-Allow-Headers
+
+Describes request headers permitted by preflight.
+
+Inspect whether required custom headers are allowed.
+
+### Access-Control-Expose-Headers
+
+Specifies which response headers browser scripts may read beyond the CORS-safelisted response headers.
+
+Do not assume that every response header is accessible to JavaScript.
+
+### Access-Control-Max-Age
+
+Controls how long a browser may cache a successful preflight result.
+
+Record the value when present. It is not, by itself, a vulnerability.
+
+### Vary: Origin
+
+Inspect whether responses that change according to Origin include an appropriate Vary: Origin header.
+
+Missing or incorrect variation may create caching concerns, but do not automatically classify it as a CORS vulnerability.
+
+## 4. Establish a baseline
+
+Record:
+
+- Request URL and method.
+- Authentication state used for the test.
+- Existing Origin header, if any.
+- HTTP status.
+- Access-Control-Allow-Origin.
+- Access-Control-Allow-Credentials.
+- Access-Control-Allow-Methods.
+- Access-Control-Allow-Headers.
+- Access-Control-Expose-Headers.
+- Access-Control-Max-Age.
+- Vary.
+- Redirect behavior.
+- Relevant response body characteristics.
+- Whether the response contains sensitive information.
+
+Preserve the baseline so candidate responses can be compared against it.
+
+## 5. Controlled Origin analysis
+
+Only perform Origin variations after explicit approval.
+
+Use a small, deliberate set of test origins. Do not perform broad domain or subdomain spraying.
+
+### A. Untrusted origin
+
+Send a request using a controlled origin that is not part of the application's trusted origin set.
+
+Observe whether the server:
+
+- Rejects the origin.
+- Returns no Access-Control-Allow-Origin header.
+- Returns a fixed trusted origin.
+- Reflects the supplied origin.
+- Returns a different permissive value.
+
+If the server reflects the untrusted origin, record the behavior as a candidate for further investigation.
+
+### B. Null origin
+
+Test Origin: null only when explicitly approved.
+
+Determine whether the response permits null and whether the application has a legitimate reason to trust opaque origins.
+
+Null-origin acceptance requires contextual analysis. It is not automatically exploitable.
+
+### C. Prefix matching
+
+Check whether the application incorrectly accepts an origin because a trusted hostname appears at the beginning of a larger hostname.
+
+Conceptual distinction:
+
+- Trusted hostname: trusted.example
+- Untrusted hostname: trusted.example.attacker.invalid
+
+Do not infer a flaw from string similarity alone. Determine the actual matching behavior.
+
+### D. Suffix matching
+
+Check whether the application accepts an origin because it ends with a trusted hostname without enforcing a hostname boundary.
+
+Conceptual distinction:
+
+- Trusted hostname: trusted.example
+- Untrusted hostname: attacker-trusted.example
+
+Record whether the complete origin is validated correctly.
+
+### E. Subdomain trust
+
+Determine whether the application trusts all subdomains or only specific known subdomains.
+
+A trusted subdomain may itself be vulnerable to takeover or contain attacker-controlled content, but do not assume either condition.
+
+Record the exact trusted origin and the evidence supporting whether it is controlled or trusted.
+
+### F. Insecure origin trust
+
+Determine whether an HTTPS application trusts an HTTP origin.
+
+Assess whether the trusted HTTP origin is genuinely controlled and whether the browser can send the relevant authenticated request.
+
+Do not classify HTTP trust alone as a confirmed vulnerability.
+
+### G. Trusted origin containing an XSS issue
+
+If an application trusts another origin, determine whether that origin is known to be attacker-controllable or has a separately established script-injection issue.
+
+Do not assume a trusted origin is exploitable simply because it is a subdomain or a different application.
+
+Keep the CORS observation and the separate trust-boundary weakness linked as distinct evidence.
+
+## 6. Credential and browser requirements
+
+A potentially impactful credentialed CORS issue generally requires all relevant conditions:
+
+1. The response permits the tested untrusted origin.
+2. The response allows credentials where credentialed access is required.
+3. The browser sends the relevant credentials under the applicable cookie and browser policies.
+4. The browser permits the requesting script to read the response.
+5. The endpoint returns information that should not be available to that origin.
+
+Evaluate cookie SameSite attributes, Secure, domain and path scope, authentication state, and browser behavior.
+
+Do not assume that Access-Control-Allow-Credentials alone makes a response readable.
+
+Do not assume that an attacker can read a response merely because a command-line HTTP client receives it.
+
+## 7. Preflight analysis
+
+Some cross-origin requests trigger an OPTIONS preflight.
+
+When investigating a preflight-dependent request, record:
+
+- Request method.
+- Origin.
+- Access-Control-Request-Method.
+- Access-Control-Request-Headers.
+- Preflight HTTP status.
+- Access-Control-Allow-Origin.
+- Access-Control-Allow-Credentials.
+- Access-Control-Allow-Methods.
+- Access-Control-Allow-Headers.
+- Access-Control-Max-Age.
+
+Distinguish between:
+
+- Simple requests that may be sent without preflight.
+- Requests that require a successful preflight.
+- Requests rejected by the browser before the actual request is sent.
+
+A successful OPTIONS response does not prove that the actual request succeeds or that its response is readable.
+
+Do not send destructive methods or modify application state during preflight investigation.
+
+## 8. Differential analysis
+
+Compare baseline and candidate responses.
+
+Look for:
+
+- Origin reflection.
+- Changes in Access-Control-Allow-Origin.
+- Changes in Access-Control-Allow-Credentials.
+- Different behavior for null.
+- Different behavior for prefix or suffix variations.
+- Differences between trusted and untrusted origins.
+- Status-code changes.
+- Redirect changes.
+- Differences in response content.
+- Differences in authentication requirements.
+
+Do not compare only header presence. Preserve the exact values and request conditions.
+
+Normalize origins consistently before comparison. Treat malformed or duplicate Access-Control-Allow-Origin values as ambiguous until their effective browser behavior is established.
+
+## 9. Browser validation
+
+Header analysis is not sufficient to confirm a CORS vulnerability.
+
+When a candidate appears meaningful, create a manual validation checkpoint.
+
+The checkpoint must specify:
+
+1. The exact endpoint.
+2. The approved test origin.
+3. The authentication state required.
+4. The expected browser request behavior.
+5. The relevant CORS response headers.
+6. Whether JavaScript can actually read the response.
+7. Whether the response contains sensitive information.
+8. The evidence to capture.
+
+Use an isolated, controlled test page and an authorized test account where appropriate.
+
+Do not access another user's information or exfiltrate real user data.
+
+If browser validation is unavailable, retain the result as a candidate requiring manual validation.
+
+## 10. Evidence requirements
+
+Store evidence for each tested Origin separately.
+
+Capture:
+
+- Endpoint and HTTP method.
+- Request Origin.
+- Response status.
+- Relevant response headers.
+- Authentication context, without storing credentials.
+- Response body excerpt or sanitized fingerprint.
+- Baseline comparison.
+- Test rationale.
+- Whether the request required preflight.
+- Browser validation result, if performed.
+- Scope and consent references.
+
+Redact cookies, authorization values, tokens, personal data, and other secrets.
+
+Do not store complete sensitive response bodies unless explicitly authorized and necessary.
+
+## 11. Finding classification
+
+Use the following distinctions:
+
+OBSERVED:
+CORS headers or origin-dependent behavior were observed.
+
+HYPOTHESIS:
+The observed policy may trust an unintended origin, but the relevant conditions have not been established.
+
+CANDIDATE:
+A controlled test indicates potentially unsafe origin handling, such as reflection or null-origin acceptance.
+
+NEEDS_MANUAL_VALIDATION:
+Browser behavior, credential transmission, or actual response readability remains unverified.
+
+CONFIRMED:
+The approved browser validation demonstrates that an untrusted origin can read sensitive information that should be restricted.
+
+DISPROVED:
+Evidence demonstrates that the suspected behavior does not provide the expected cross-origin access.
+
+BLOCKED:
+Testing could not proceed because of scope, consent, access, or environmental restrictions.
+
+Do not promote a finding to CONFIRMED based only on reflected Origin or permissive headers.
+
+## 12. Cross-module correlations
+
+### CORS and authentication
+
+Determine whether the endpoint requires authentication and whether the response contains account-specific information.
+
+A public unauthenticated response may have little or no security impact.
+
+### CORS and CSRF
+
+Keep the two concepts separate:
+
+- CORS controls whether browser scripts can read cross-origin responses.
+- CSRF concerns whether an attacker can induce an authenticated state-changing request.
+
+A CORS misconfiguration is not automatically a CSRF vulnerability.
+
+### CORS and clickjacking
+
+If an application exposes sensitive information cross-origin and also permits framing, investigate the two conditions independently.
+
+Do not infer one vulnerability from the presence of the other.
+
+### CORS and trusted subdomains
+
+If a trusted subdomain is identified as potentially attacker-controlled, link the relevant evidence and investigate the trust boundary separately.
+
+Do not automatically treat all subdomains as untrusted or compromised.
+
+## 13. Automation boundaries
+
+V1 automation may:
+
+- Analyze supplied response headers.
+- Parse CORS-related headers.
+- Normalize and compare Origin values.
+- Identify reflection and null-origin behavior.
+- Identify wildcard and credential combinations.
+- Compare controlled observations.
+- Generate evidence-backed hypotheses.
+- Create manual browser-validation checkpoints.
+
+V1 automation must not:
+
+- Perform broad Origin or subdomain spraying.
+- Send unapproved cross-origin probes.
+- Attempt to steal or exfiltrate sensitive information.
+- Use real third-party accounts for validation.
+- Automatically declare a vulnerability from header presence.
+- Perform destructive state-changing requests.
+- Treat command-line response access as proof of browser readability.
+
+## 14. Investigation stop conditions
+
+Stop or request user input when:
+
+- The endpoint is outside the approved scope.
+- The proposed Origin variation has not been approved.
+- Testing would require accessing another user's data.
+- Validation could modify application state.
+- The endpoint returns unexpectedly sensitive information.
+- The application redirects to an unapproved origin.
+- The test requires an external origin that has not been authorized.
+- Browser behavior cannot be safely validated.
+
+Record the reason and preserve existing evidence.
+
+Do not silently expand scope to continue the investigation.

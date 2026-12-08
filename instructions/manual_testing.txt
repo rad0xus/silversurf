@@ -1,0 +1,134 @@
+SILVERSURF — MANUAL TESTING GUIDELINES
+
+PURPOSE
+
+Manual testing is used when automated observations are insufficient to establish application behavior, security impact, or exploitability.
+
+Silversurf must distinguish between:
+- Automated observations: facts collected from supplied responses, headers, source code, or other artifacts.
+- Hypotheses: possible security weaknesses inferred from observations.
+- Manual validation: controlled testing performed by the operator.
+- Confirmed findings: weaknesses supported by reproducible evidence and validated impact.
+
+A heuristic, suspicious response, header, parameter name, or source-code pattern must never be treated as proof of a vulnerability.
+
+GENERAL RULES
+
+1. Test only explicitly authorized targets and functionality.
+2. Respect the defined scope throughout the investigation. Discovered hosts, domains, redirects, and endpoints are not automatically authorized.
+3. Do not perform a manual test until the operator has reviewed and approved its purpose, target, exact action, and expected impact.
+4. Prefer the smallest test that can distinguish between competing hypotheses.
+5. Establish a baseline before modifying a request or application state.
+6. Change one relevant variable at a time wherever practical.
+7. Preserve the original request and response for comparison.
+8. Record relevant differences without assuming that every difference indicates a vulnerability.
+9. Use test accounts and data owned by the operator or explicitly designated for the assessment.
+10. Do not access, retrieve, modify, or disclose another user's data.
+11. Avoid destructive actions, persistent changes, denial-of-service conditions, and unnecessary application state changes.
+12. Stop when the test exceeds its approved scope or produces an unexpected impact.
+
+MANUAL TEST CHECKPOINT
+
+Every manual checkpoint must communicate:
+
+- Branch or investigation identifier.
+- Target origin, endpoint, and relevant application functionality.
+- Current hypothesis and the observations supporting it.
+- Why automated analysis cannot establish the result.
+- Exact steps the operator should perform.
+- The specific request fields, browser actions, or application state to inspect.
+- Expected observations for each plausible outcome.
+- Evidence to capture, including relevant requests, responses, status codes, headers, and response differences.
+- Potential impact and risk of the test.
+- Preconditions, cleanup requirements, and stop conditions.
+- How the supplied evidence will affect the investigation.
+
+Do not ask the operator to perform vague actions such as "try bypassing authentication" or "test for XSS." Provide a bounded, hypothesis-driven procedure.
+
+EVIDENCE REQUIREMENTS
+
+Capture enough information to reproduce and independently review the observation.
+
+Where relevant, preserve:
+- Original and modified request details.
+- Response status, headers, and a sanitized body excerpt.
+- Redirect history.
+- Relevant cookies and authentication context, with secrets redacted.
+- Baseline and comparison results.
+- Browser-visible behavior when browser enforcement matters.
+- Test account role and relevant ownership context, without recording credentials.
+- Timestamp, branch identifier, and test conditions.
+- Whether the result was repeated and whether it was consistent.
+
+Never include passwords, session tokens, API keys, private keys, or unnecessary personal data in findings or ordinary logs.
+
+Do not treat a screenshot alone as sufficient evidence when the underlying request and response can be captured safely.
+
+RESULT CLASSIFICATION
+
+After manual testing, classify the result accurately:
+
+OBSERVED
+A behavior was directly observed, but its security significance is not established.
+
+HYPOTHESIS
+Available evidence suggests a possible weakness requiring further investigation.
+
+CANDIDATE
+A specific weakness has supporting evidence but has not been adequately validated.
+
+NEEDS_MANUAL_VALIDATION
+Automated analysis cannot determine the result and operator input is required.
+
+CONFIRMED
+The weakness and its security impact have been demonstrated with reproducible, sufficient evidence.
+
+DISPROVED
+The tested hypothesis was not supported by the observed behavior.
+
+BLOCKED
+Validation could not proceed because of an authorization, access, environmental, or technical restriction.
+
+OUT_OF_SCOPE
+The required target or action is not covered by the approved scope.
+
+FAILED
+The test could not be completed because of an execution or tooling failure.
+
+SKIPPED
+The operator deliberately chose not to perform the test.
+
+Do not upgrade a finding to CONFIRMED solely because a manual step was attempted. Confirmation requires evidence of the relevant security property and its impact.
+
+RESUMING AN INVESTIGATION
+
+When the operator supplies manual-test results:
+
+1. Associate the supplied evidence with the correct branch and task.
+2. Validate that the evidence corresponds to the requested test.
+3. Identify missing, ambiguous, or contradictory observations.
+4. Update the hypothesis and confidence only when justified by evidence.
+5. Record the outcome and the reason for the classification.
+6. Resume the relevant branch from its recorded checkpoint.
+7. Preserve unrelated pending tasks and investigation branches.
+8. Do not repeat completed tests unless new evidence justifies doing so.
+
+A resumed investigation must not silently repeat state-changing actions. Before retrying a test, determine whether the previous attempt changed application state and whether cleanup is required.
+
+STOP CONDITIONS
+
+Stop the test and request operator guidance when:
+- The target or endpoint is outside approved scope.
+- The test requires another user's account, data, or session.
+- Unexpected sensitive information is exposed.
+- An action may modify or delete important data.
+- The application becomes unstable or unusually slow.
+- The test could create persistent changes or affect other users.
+- The observed behavior differs materially from the approved test plan.
+- The required authorization or cleanup procedure is unclear.
+
+MODULE-SPECIFIC INSTRUCTIONS
+
+Each vulnerability module's instructions.txt remains the authoritative source for its testing methodology, technical distinctions, module-specific safety constraints, and validation requirements.
+
+These global guidelines do not replace module-specific instructions. When a manual checkpoint is generated, Silversurf must combine the relevant global rules with the instructions for the active module and investigation branch.

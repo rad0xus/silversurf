@@ -1,0 +1,395 @@
+# Prototype Pollution — Investigation Instructions
+
+## 1. Purpose
+
+Investigate whether attacker-controlled input can modify JavaScript object prototypes or influence inherited properties in a way that causes unintended application behavior.
+
+Prototype pollution generally requires three elements:
+
+1. A source that introduces attacker-controlled property names or values.
+2. An unsafe operation that modifies an object or prototype.
+3. A useful gadget or security-sensitive operation affected by the polluted property.
+
+A source, merge operation, or prototype-related property reference alone does not establish a vulnerability.
+
+Distinguish:
+- Client-side prototype pollution.
+- Server-side prototype pollution.
+- Prototype pollution that affects only an isolated object.
+- Pollution of a shared prototype, such as Object.prototype.
+
+## 2. Investigation prerequisites
+
+Before testing:
+
+1. Confirm the target and relevant application endpoints are in scope.
+2. Identify whether the investigation concerns client-side or server-side JavaScript.
+3. Identify the suspected input source.
+4. Obtain the relevant JavaScript source, application code, or controlled runtime observations.
+5. Establish a baseline for the affected application behavior.
+6. Obtain explicit approval before active testing.
+
+Prefer source review and controlled local reproduction before interacting with a live target.
+
+Do not execute arbitrary source code obtained from an untrusted target.
+
+## 3. Identify potential sources
+
+Inspect the following input sources.
+
+### Client-side sources
+
+- URL query parameters.
+- URL fragments.
+- `location.search`.
+- `location.hash`.
+- `URLSearchParams`.
+- `postMessage` event data.
+- JSON parsed from user-controlled input.
+- Browser storage.
+- DOM-derived values.
+- API responses.
+
+### Server-side sources
+
+- JSON request bodies.
+- HTTP query parameters.
+- Route parameters.
+- Cookies.
+- Uploaded configuration or data files.
+- Deserialized objects.
+- User-controlled API input.
+
+A source is relevant only when its data can reach a potentially unsafe operation.
+
+## 4. Identify potentially unsafe operations
+
+Inspect code that:
+
+- Recursively merges objects.
+- Copies properties from untrusted objects.
+- Assigns dynamic property names.
+- Enumerates object properties.
+- Uses inherited properties without checking ownership.
+- Modifies object prototypes.
+- Defines properties dynamically.
+- Applies configuration objects to security-sensitive components.
+
+Pay particular attention to:
+
+- `__proto__`
+- `constructor`
+- `constructor.prototype`
+- `Object.assign`
+- `Object.setPrototypeOf`
+- `Object.defineProperty`
+- `Object.defineProperties`
+- Deep-merge and recursive-merge utilities.
+
+These are investigation indicators, not automatic vulnerability classifications.
+
+## 5. Understand the source-to-sink relationship
+
+Trace the data flow rather than relying on keyword matches.
+
+Determine:
+
+1. Where the input originates.
+2. Whether the input is attacker-controlled.
+3. Whether decoding or parsing changes property names.
+4. Whether validation or filtering occurs.
+5. Which object receives the properties.
+6. Whether the operation traverses nested objects.
+7. Whether inherited properties are considered.
+8. Whether the operation can affect a shared prototype.
+9. Whether the resulting property is consumed by application code.
+
+Record the relevant code path and unresolved assumptions.
+
+A merge function is not necessarily vulnerable. Its implementation, input filtering, object model, and runtime behavior matter.
+
+## 6. Client-side investigation
+
+Inspect JavaScript for:
+
+- Query and fragment parsing.
+- Message event handlers.
+- Dynamic object construction.
+- Recursive merges.
+- Prototype-related property handling.
+- Inherited property access.
+- DOM operations and other security-sensitive consumers.
+
+Determine whether untrusted input reaches a property assignment or merge operation.
+
+### Browser validation
+
+When authorized, use a controlled browser environment.
+
+Establish:
+
+- The original application behavior.
+- Whether the supplied input reaches the relevant code.
+- Whether a property appears on an object or shared prototype.
+- Whether the property is inherited by unrelated objects.
+- Whether application behavior changes as a result.
+
+Use harmless, uniquely identifiable canary properties.
+
+Do not use properties that trigger code execution, privileged actions, data disclosure, or destructive behavior.
+
+Do not assume that a property visible on one object demonstrates global prototype pollution.
+
+## 7. Server-side investigation
+
+Inspect:
+
+- Request parsing and deserialization.
+- Object merge libraries.
+- Recursive merge implementations.
+- Configuration handling.
+- Property filtering.
+- Object ownership and prototype behavior.
+- Security-sensitive consumers of inherited properties.
+
+Determine whether the server processes untrusted property names and whether the operation affects a shared prototype or other objects.
+
+### Runtime validation
+
+Prefer an isolated local reproduction using the same relevant runtime and dependency versions.
+
+If live validation is explicitly approved:
+
+- Use a controlled test account.
+- Use harmless canary properties.
+- Avoid persistent changes.
+- Establish a cleanup procedure before testing.
+- Confirm that the canary does not affect other users or shared application state.
+
+Do not attempt privilege escalation, remote code execution, authentication bypass, or denial of service.
+
+## 8. Gadget analysis
+
+A gadget is an application operation whose behavior can be influenced by a polluted property.
+
+Inspect possible consumers such as:
+
+- Configuration objects.
+- Request options.
+- Authorization or permission checks.
+- Template rendering.
+- DOM manipulation.
+- Script or resource loading.
+- Object serialization.
+- Conditional logic that reads inherited properties.
+
+For each suspected gadget, establish:
+
+1. Which property is consumed.
+2. Whether the property is read from the object or its prototype chain.
+3. Whether the attacker can influence that property.
+4. Whether the operation has a security-relevant consequence.
+5. Whether the consequence can be reproduced safely.
+
+A property appearing on a prototype is not sufficient to establish impact.
+
+## 9. Safe validation methodology
+
+Use a narrow, hypothesis-driven process.
+
+### A. Baseline
+
+Record the original application behavior.
+
+Capture:
+- Relevant endpoint or page.
+- Input location.
+- Runtime or browser context.
+- Relevant source code or operation.
+- Expected behavior.
+- Relevant response or browser observations.
+
+### B. Form a hypothesis
+
+Examples:
+
+- A recursive merge may accept prototype-related property names.
+- A query parameter may reach an unsafe object assignment.
+- A message event handler may process untrusted data without origin validation.
+- An application may consume inherited properties from a shared prototype.
+
+### C. Controlled canary
+
+Only with explicit approval, use a harmless property name and value that cannot trigger sensitive behavior.
+
+Do not use destructive property names or values.
+
+### D. Verify the effect
+
+Establish whether:
+- The intended input reached the operation.
+- The property was assigned.
+- The property affected the relevant prototype or object.
+- Unrelated objects inherited the property, if shared prototype pollution is suspected.
+- A relevant application operation consumed the property.
+
+### E. Cleanup
+
+Remove the canary or restart the isolated test environment.
+
+Verify that the original state has been restored.
+
+If cleanup cannot be established, stop testing and document the condition.
+
+## 10. Important distinctions
+
+### Prototype property reference
+
+A source contains `__proto__` or `constructor.prototype`.
+
+This is only a syntax indicator.
+
+### Unsafe merge candidate
+
+A merge or assignment operation may process untrusted properties.
+
+The implementation and input path must be examined.
+
+### Object-level property modification
+
+A property is added to an individual object.
+
+This does not necessarily mean a shared prototype was polluted.
+
+### Shared prototype pollution
+
+A property is introduced into a shared prototype and becomes observable through other objects.
+
+This requires direct evidence.
+
+### Exploitable prototype pollution
+
+A polluted property influences a useful gadget and produces a security-relevant effect.
+
+This requires independent validation of the source, pollution operation, and gadget.
+
+## 11. Evidence requirements
+
+Record:
+
+- Target and scope reference.
+- Consent reference.
+- Client-side or server-side classification.
+- Input source and location.
+- Relevant source-code excerpt.
+- Suspected merge or assignment operation.
+- Property name and harmless canary value.
+- Runtime or browser context.
+- Baseline behavior.
+- Observed property ownership and inheritance behavior.
+- Gadget or consumer, if identified.
+- Security-relevant impact, if demonstrated.
+- Cleanup and restoration result.
+
+Redact:
+- Authentication cookies.
+- Session identifiers.
+- Authorization headers.
+- Personal information.
+- API keys and tokens.
+- Sensitive application configuration.
+
+Avoid storing full source files or request bodies when a minimal excerpt is sufficient.
+
+## 12. Finding classification
+
+OBSERVED:
+A prototype-related property, input source, merge operation, or potential gadget was identified.
+
+HYPOTHESIS:
+The identified source may reach an unsafe operation.
+
+CANDIDATE:
+Evidence suggests that attacker-controlled input may influence object properties or prototype behavior.
+
+NEEDS_MANUAL_VALIDATION:
+The source-to-operation relationship, shared prototype effect, or gadget has not been independently verified.
+
+CONFIRMED:
+An authorized controlled test demonstrates prototype pollution and a reproducible security-relevant effect.
+
+DISPROVED:
+Evidence demonstrates that the tested input cannot produce the suspected effect under the tested conditions.
+
+BLOCKED:
+Testing could not proceed because of scope, consent, access, or environmental restrictions.
+
+Do not classify a vulnerability as confirmed solely because:
+- `__proto__` appears in source code.
+- A deep-merge library is present.
+- A query parameter contains a prototype-related string.
+- A property exists on an individual object.
+- A static analyzer identifies a potential sink.
+
+## 13. Cross-module correlations
+
+### Cross-Site Scripting
+
+Prototype pollution may influence a DOM-based gadget that writes attacker-controlled data into an unsafe DOM sink.
+
+Establish the data flow and DOM impact independently.
+
+### Cross-Site Request Forgery
+
+A CSRF condition may expose a state-changing operation that accepts attacker-controlled structured data. This does not itself establish prototype pollution.
+
+### Server-Side Request Forgery
+
+A polluted property may influence request configuration or URL handling. Verify the property flow and resulting server-side request behavior independently.
+
+### Authentication and authorization
+
+Inspect whether inherited properties influence authentication state, permission checks, or security-sensitive configuration.
+
+Do not infer authentication bypass from a suspicious property name.
+
+## 14. Automation boundaries
+
+V1 automation may:
+
+- Inspect supplied JavaScript and source code.
+- Identify likely input sources.
+- Identify prototype-related property references.
+- Identify dynamic property assignments.
+- Identify merge and recursive-merge operations.
+- Identify potential DOM or server-side consumers.
+- Preserve source locations and bounded excerpts.
+- Generate source-to-sink investigation leads.
+- Create manual validation checkpoints.
+
+V1 automation must not:
+
+- Execute untrusted JavaScript.
+- Automatically mutate browser or server prototypes.
+- Submit prototype-pollution payloads.
+- Attempt remote code execution.
+- Attempt privilege escalation.
+- Trigger denial of service.
+- Persist polluted properties on live systems.
+- Treat static co-occurrence as proven data flow.
+- Treat a potential gadget as confirmed impact.
+
+## 15. Investigation stop conditions
+
+Stop or request user input when:
+
+- The target or endpoint is outside approved scope.
+- The suspected operation may modify shared production state.
+- A test could affect other users.
+- A canary unexpectedly changes application behavior.
+- The test risks executing code or triggering a sensitive operation.
+- Cleanup cannot be guaranteed.
+- The suspected effect requires destructive validation.
+- Further testing would require privilege escalation or denial of service.
+
+Preserve evidence, document the reason for stopping, and do not silently expand scope.

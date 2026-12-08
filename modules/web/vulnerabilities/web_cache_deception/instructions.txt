@@ -1,0 +1,564 @@
+WEB CACHE DECEPTION (WCD)
+=========================
+
+PURPOSE
+-------
+
+Identify cases where a web cache and an application interpret the same
+URL differently, potentially allowing an attacker to cause sensitive,
+user-specific content to be stored and served as a cached static resource.
+
+Web cache deception is distinct from web cache poisoning.
+
+WEB CACHE DECEPTION:
+A cache stores a response that the application considers dynamic or
+sensitive because the cache incorrectly interprets the request path
+as a cacheable static resource.
+
+WEB CACHE POISONING:
+An attacker causes a cache to store a manipulated response that may
+subsequently be served to other users.
+
+Do not conflate these vulnerability classes.
+
+A static-looking URL, cache header, or personalized response alone
+does not establish web cache deception.
+
+
+1. REQUIRED CONDITIONS
+----------------------
+
+A credible WCD investigation should establish the relevant conditions:
+
+1. The application exposes a dynamic endpoint containing sensitive
+   or user-specific information.
+
+2. The cache and application interpret some part of the URL path
+   differently.
+
+3. The cache considers the resulting request cacheable.
+
+4. The response is actually stored or reused by the relevant cache.
+
+5. The behavior creates a meaningful confidentiality impact.
+
+The investigation must distinguish observed behavior from assumptions.
+
+Do not confirm WCD solely because a response contains personal data
+and a cache-related header.
+
+
+2. IDENTIFY DYNAMIC ENDPOINTS
+-----------------------------
+
+Start by identifying application functionality that returns
+user-specific or sensitive information.
+
+Potential examples:
+
+- Account dashboards.
+- Profile pages.
+- Account settings.
+- Order history.
+- Billing information.
+- Private messages.
+- User preferences.
+- Authenticated API responses.
+- Session-specific application pages.
+
+Inspect:
+
+- URLs discovered during web discovery.
+- Links and forms.
+- JavaScript routes and API references.
+- Authenticated application navigation.
+- Responses from normal application workflows.
+- Existing evidence from authentication and access-control branches.
+
+Determine whether the endpoint actually returns personalized content.
+
+A path containing words such as account, profile, or settings is only
+a discovery hint.
+
+Record:
+
+- Exact URL and HTTP method.
+- Authentication context.
+- Relevant request cookies and headers.
+- Response status.
+- Response content type.
+- Cache-related response headers.
+- Whether the response contains user-specific content.
+- A sanitized response fingerprint or excerpt.
+
+
+3. UNDERSTAND CACHE BEHAVIOR
+----------------------------
+
+Inspect response headers and their values.
+
+Relevant headers include:
+
+- Cache-Control
+- Expires
+- Age
+- Vary
+- X-Cache
+- X-Cache-Status
+- CF-Cache-Status
+- Surrogate-Control
+- CDN-specific cache-status headers
+
+Interpret them carefully.
+
+CACHE-CONTROL:
+Indicates caching directives, but actual intermediary behavior must
+be verified.
+
+AGE:
+May indicate how long a response has been stored by a cache.
+A positive value alone does not identify which cache served it.
+
+X-CACHE / CF-CACHE-STATUS:
+May expose HIT, MISS, BYPASS, DYNAMIC, or similar classifications.
+Header semantics depend on the provider.
+
+VARY:
+Identifies request fields that influence representation selection.
+Inspect whether authentication-related headers or cookies are
+accounted for appropriately.
+
+PRIVATE:
+Indicates that a response is intended for a single user and should
+not be stored by shared caches under normal HTTP caching semantics.
+
+NO-STORE:
+Indicates that caches should not store the response.
+
+Do not assume every intermediary follows these directives correctly.
+
+Record the exact header values and the infrastructure component
+that appears to generate them, where known.
+
+
+4. ESTABLISH A BASELINE
+----------------------
+
+Before testing URL discrepancies, capture normal application behavior.
+
+Record:
+
+- Original dynamic endpoint.
+- Exact request method.
+- Authentication state.
+- Relevant cookies and request headers.
+- Response status and content type.
+- Cache-Control and Vary.
+- Age and cache-status headers.
+- Response fingerprint.
+- Whether the response contains personalized content.
+- Whether the endpoint normally produces a cache HIT or MISS.
+
+Use the same authorized account and consistent request context
+throughout controlled comparisons.
+
+Avoid mixing responses from different accounts or authentication
+contexts when comparing cache behavior.
+
+Capture a baseline more than once when cache state or asynchronous
+processing could affect results.
+
+
+5. IDENTIFY PATH INTERPRETATION DISCREPANCIES
+---------------------------------------------
+
+A WCD investigation often depends on differences between how the
+cache and origin application interpret a URL path.
+
+Relevant concepts include:
+
+A. STATIC EXTENSION HANDLING
+
+Some caches use file extensions to determine whether a response
+should be cached.
+
+Examples of commonly treated static extensions include:
+
+- .css
+- .js
+- .png
+- .jpg
+- .svg
+- .woff
+- .pdf
+
+An application may still route a modified path to a dynamic endpoint.
+
+B. PATH DELIMITERS
+
+Different components may interpret path delimiters differently.
+
+Examples include:
+
+- Semicolon-delimited path parameters.
+- Encoded separators.
+- Repeated separators.
+- Backslashes.
+- Framework-specific path parameters.
+
+C. PATH NORMALIZATION
+
+Components may differ in:
+
+- Percent-decoding.
+- Repeated decoding.
+- Dot-segment processing.
+- Case handling.
+- Trailing-slash normalization.
+- Separator normalization.
+
+D. ROUTING RULES
+
+The reverse proxy, CDN, framework, and application may each apply
+different routing and normalization rules.
+
+Do not assume a behavior observed in one component also applies
+to another.
+
+Use the PathMappingAnalyzer and URLNormalizationAnalyzer to identify
+local syntactic indicators.
+
+These analyzers do not determine actual server-side routing or
+cache-key behavior.
+
+
+6. CONTROLLED VALIDATION
+------------------------
+
+Active testing requires explicit user approval.
+
+Before each test, show:
+
+- Exact target and endpoint.
+- Exact original request.
+- Proposed modified path.
+- Why the path variation is relevant.
+- Expected cache and application behavior.
+- Potential impact and request noise.
+- Whether the test could cause a sensitive response to be cached.
+- Where evidence will be stored.
+
+Use only a controlled, authorized test account.
+
+Preferred validation sequence:
+
+1. Capture the normal dynamic endpoint response.
+2. Confirm the response is user-specific or sensitive.
+3. Record baseline cache behavior.
+4. Select one narrowly scoped path variation.
+5. Obtain explicit approval.
+6. Submit the controlled request.
+7. Observe the response status, content type, and cache headers.
+8. Determine whether the application still routes the request to
+   the original dynamic endpoint.
+9. Determine whether the cache treats the modified path as cacheable.
+10. Compare subsequent observations using the same authorized context.
+11. Stop when the agreed validation objective is met.
+
+Change one relevant path characteristic at a time.
+
+Do not automatically generate or submit large path-variation lists.
+
+A changed response, a static-looking extension, or a cache HIT is
+not independently sufficient to confirm WCD.
+
+
+7. VERIFY CACHE STORAGE AND REUSE
+---------------------------------
+
+A meaningful WCD finding requires evidence that the relevant cache
+stored or reused the response.
+
+Look for:
+
+- A baseline MISS followed by a HIT.
+- An increasing or otherwise meaningful Age value.
+- Consistent cache-status transitions.
+- Matching response fingerprints across controlled observations.
+- Evidence that the application continues to return dynamic content
+  for the modified path.
+- Evidence that the cache treats the modified path as cacheable.
+
+Interpret cache evidence in context.
+
+A response fingerprint match may occur because the application
+generated identical content.
+
+A cache HIT header may be generated by an intermediary that is not
+the cache under investigation.
+
+A MISS-to-HIT transition may reflect unrelated cache behavior.
+
+Correlate all observations with:
+
+- Exact URL.
+- Request method.
+- Authentication context.
+- Cache-related request headers.
+- Response status.
+- Response content.
+- Cache status and Age.
+- Request sequence and timestamps.
+
+Do not infer cache storage solely from response reuse.
+
+
+8. PERSONALIZED CONTENT AND IMPACT
+----------------------------------
+
+Use only an account and data explicitly authorized for testing.
+
+Identify whether the response contains user-specific content without
+copying unnecessary personal information into evidence.
+
+Potential indicators:
+
+- Account-specific profile information.
+- User-specific dashboard data.
+- Private application settings.
+- Account-specific order information.
+- Private messages or notifications.
+
+A response that contains generic content is not sufficient to
+demonstrate a confidentiality impact.
+
+Do not:
+
+- Access another user's account.
+- Attempt to retrieve another user's cached response.
+- Ask a victim to visit a test URL.
+- Exfiltrate another user's data.
+- Store real personal information in a shared cache for demonstration.
+- Use credentials or session tokens belonging to another user.
+
+The investigation should establish the caching behavior with the
+minimum necessary exposure.
+
+
+9. CACHE BUSTERS AND COMPARISON
+-------------------------------
+
+Cache-busting parameters can help distinguish cache behavior from
+ordinary application response generation.
+
+However, cache behavior depends on the actual cache key.
+
+Determine whether the cache includes:
+
+- Query parameters.
+- Selected request headers.
+- Cookies.
+- Host and scheme.
+- Path normalization.
+- Other provider-specific cache-key components.
+
+Do not assume that adding a query parameter always creates a new
+cache entry.
+
+Do not assume that removing a query parameter guarantees a cache hit.
+
+Record every cache-busting modification and explain why it was used.
+
+Keep comparisons controlled and avoid changing authentication state,
+request method, and path representation simultaneously.
+
+
+10. V1 AUTOMATION BOUNDARIES
+----------------------------
+
+AUTOMATE:
+
+- Identify potentially dynamic and sensitive-looking endpoints.
+- Identify common static-resource extensions.
+- Detect path delimiters and encoded separators.
+- Analyze repeated percent-decoding locally.
+- Inspect Cache-Control, Age, Vary, and cache-status headers.
+- Record response fingerprints and response lengths.
+- Compare supplied response observations.
+- Identify possible MISS-to-HIT transitions.
+- Create investigation branches with supporting evidence.
+
+DO NOT AUTOMATE BY DEFAULT:
+
+- Large-scale path fuzzing.
+- Cache poisoning.
+- Requests intended to expose other users' data.
+- Persistent storage of sensitive test responses.
+- Cross-account cache retrieval.
+- Victim-directed testing.
+- Uncontrolled cache-busting campaigns.
+- Automatic confirmation based on cache headers.
+
+Active cache tests must be individually approved and limited to
+controlled, authorized accounts and endpoints.
+
+
+11. EVIDENCE REQUIREMENTS
+-------------------------
+
+Maintain separate evidence for:
+
+A. DYNAMIC ENDPOINT
+
+- Exact endpoint and method.
+- Authentication context.
+- Evidence of user-specific content.
+- Sanitized response excerpt or fingerprint.
+
+B. PATH DISCREPANCY
+
+- Original path.
+- Modified path.
+- Exact encoding and delimiter changes.
+- Application response behavior.
+- Relevant routing observations.
+
+C. CACHE BEHAVIOR
+
+- Cache-Control.
+- Age.
+- Vary.
+- Cache-status headers.
+- Baseline and candidate observations.
+- Request sequence and timestamps.
+
+D. RESPONSE REUSE
+
+- Response fingerprints.
+- Status and content type.
+- Relevant response differences.
+- Evidence supporting cache storage or reuse.
+
+E. IMPACT
+
+- Type of sensitive content involved.
+- Why the content is user-specific.
+- Whether shared-cache exposure is established.
+- Limitations and alternative explanations.
+
+Redact cookies, authorization values, session identifiers, and
+unnecessary personal data.
+
+Keep raw HTTP artifacts separate from sanitized findings.
+
+
+12. FINDING CLASSIFICATION
+--------------------------
+
+Use the shared finding lifecycle.
+
+OBSERVED:
+A dynamic endpoint, cache header, static-looking path, or relevant
+normalization indicator was identified.
+
+HYPOTHESIS:
+Evidence suggests that the cache and application may interpret
+a URL path differently.
+
+CANDIDATE:
+Controlled observations suggest that a dynamic response may be
+handled as cacheable, but storage, reuse, or impact is incomplete.
+
+NEEDS_MANUAL_VALIDATION:
+A human must verify the cache behavior, routing discrepancy,
+or confidentiality impact.
+
+CONFIRMED:
+The application and cache interpretation discrepancy, actual
+response storage or reuse, and meaningful confidentiality impact
+have been independently validated with sufficient evidence.
+
+DISPROVED:
+The investigated behavior was shown not to represent the proposed
+WCD condition.
+
+BLOCKED:
+Validation could not proceed because of authorization, cache,
+application, or infrastructure restrictions.
+
+Do not mark WCD CONFIRMED solely because:
+
+- A dynamic endpoint exists.
+- A path ends with a static extension.
+- Cache-Control permits caching.
+- An Age header is present.
+- A response contains personal information.
+- A cache-status header reports HIT.
+- Two responses have matching fingerprints.
+
+
+13. CROSS-CORRELATION
+---------------------
+
+WCD investigations may correlate with:
+
+PATH TRAVERSAL:
+Both can involve differences in path normalization.
+Keep file-access behavior separate from cache behavior.
+
+AUTHENTICATION:
+Authentication and session handling help establish whether
+the response is user-specific.
+
+ACCESS CONTROL:
+A private endpoint may have authorization requirements.
+Do not assume that a cache issue also establishes an access-control
+vulnerability.
+
+CACHING / CACHE POISONING:
+Keep response manipulation and cache-key poisoning separate from
+web cache deception.
+
+PROTOTYPE POLLUTION:
+A client-side routing or application behavior may influence which
+endpoint is requested. Correlation requires evidence.
+
+Correlations create investigation branches, not automatic findings.
+
+
+14. STOP CONDITIONS
+-------------------
+
+Stop testing when:
+
+- The endpoint or target is outside explicit scope.
+- Explicit approval has not been obtained.
+- A test could expose another user's data.
+- A request could persist sensitive content in a shared cache.
+- The test could cause destructive or persistent application changes.
+- The agreed validation objective has been reached.
+- Cache behavior is sufficiently established for reporting.
+- Further testing would exceed the authorized impact or noise level.
+
+Never use another user's cached response to prove impact.
+
+
+15. PENTESTER CHECKLIST
+-----------------------
+
+[ ] Identify a dynamic endpoint.
+[ ] Establish whether it returns user-specific content.
+[ ] Record the authenticated test context.
+[ ] Capture baseline response and cache headers.
+[ ] Identify relevant cache infrastructure where possible.
+[ ] Inspect path delimiters and normalization behavior.
+[ ] Identify a narrowly scoped path variation.
+[ ] Obtain explicit approval before active testing.
+[ ] Test only with an authorized account.
+[ ] Verify that application routing remains dynamic.
+[ ] Verify actual cache storage or response reuse.
+[ ] Correlate response fingerprints and cache headers.
+[ ] Establish confidentiality impact without accessing victim data.
+[ ] Preserve sanitized evidence.
+[ ] Distinguish WCD from cache poisoning.
+[ ] Stop at the authorized validation boundary.
