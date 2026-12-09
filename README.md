@@ -1,6 +1,8 @@
-# SilverSurf V1
+# silversurf
 
-SilverSurf is an authorized, scope-aware reconnaissance and web assessment workflow.
+Silversurf | Security Assessment & Investigation Platform
+
+Python-based security assessment platform spanning scoped network reconnaissance, service enumeration, web attack-surface mapping, and evidence-driven vulnerability analysis through modular task orchestration.
 
 ## Platform
 
