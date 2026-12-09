@@ -1,70 +1,126 @@
-# silversurf
+ <div align="center">
 
-Silversurf | Security Assessment & Investigation Platform
+# Silversurf
 
-Python-based security assessment platform spanning scoped network reconnaissance, service enumeration, web attack-surface mapping, and evidence-driven vulnerability analysis through modular task orchestration.
+**Security Assessment & Investigation Framework**
 
-## Platform
+[![Python](https://img.shields.io/badge/Python-3.13+-blue.svg)](https://www.python.org/)
+[![Platform](https://img.shields.io/badge/Platform-Linux-lightgrey.svg)](#)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-- Linux is the primary supported platform.
-- Python 3.13 or a compatible Python 3 runtime.
-- Nmap is required for the network scan task.
-- Use only against systems for which you have explicit permission.
+</div>
+
+---
+
+## Overview
+
+Silversurf is a Python-based security assessment framework for discovering, enumerating and investigating attack surfaces.
+
+It brings network reconnaissance, service enumeration and web security analysis into one workflow. Its architecture connects discovered services with further investigation, while keeping scope, consent, task execution and collected evidence under control.
+
+The aim is simple: spend less time repeating enumeration and more time understanding what a target exposes and where to investigate next.
+
+## Features
+
+- **Network reconnaissance** — connectivity checks, VPN and route awareness, Nmap scanning and service enumeration.
+- **Web discovery** — HTTP service discovery and response collection.
+- **Attack-surface analysis** — technology fingerprinting, endpoint discovery, parameter extraction and client-side surface analysis.
+- **Web security** — investigation modules covering authentication, CORS, CSRF, SSRF, path traversal, GraphQL, WebSockets and more.
+- **Task orchestration** — task dependencies, execution state, timeouts and manual checkpoints.
+- **Scope and consent** — target validation and approval before controlled assessment operations.
+- **Evidence and findings** — structured records for observations, investigation results and findings.
+
+## Assessment Workflow
+
+```mermaid
+flowchart LR
+    A[Target] --> B[Scope & Connectivity]
+    B --> C[Network Reconnaissance]
+    C --> D[Service Enumeration]
+    D --> E[Web Service Discovery]
+    E --> F[Attack-Surface Analysis]
+    F --> G[Vulnerability Investigation]
+    G --> H[Evidence & Findings]
+```
+
+## Web Security Modules
+
+| Module | Area |
+|---|---|
+| Authentication | Authentication weaknesses |
+| Clickjacking | UI redressing |
+| CORS | Cross-origin resource sharing |
+| CSRF | Cross-site request forgery |
+| GraphQL | GraphQL security |
+| Path Traversal | File path manipulation |
+| Prototype Pollution | JavaScript object manipulation |
+| SSRF | Server-side request forgery |
+| Web Cache Deception | Cache and origin discrepancies |
+| WebSockets | WebSocket security |
 
 ## Installation
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -U pip pytest
-.venv/bin/python -m pip install -r requirements.txt
-```
+**Requirements:** Linux, Python 3.13 or compatible, Nmap.
 
-The runtime implementation uses the Python standard library. `pytest` is the test dependency.
+```bash
+git clone https://github.com/rad0xus/silversurf.git
+cd silversurf
+
+python -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
 
 ## Usage
 
 ```bash
-python3 main.py --help
-python3 main.py --version
-python3 main.py 127.0.0.1
-python3 main.py https://target.example --workspace ./workspaces
+python main.py --help
+python main.py --version
+python main.py 127.0.0.1
 ```
 
-Run from outside the repository root as well; repository instruction and module paths are resolved from `main.py`'s directory.
-
-## Pipeline
-
-1. Validate target scope.
-2. Create or reuse one target workspace.
-3. Load global and module instructions.
-4. Run read-only network preflight.
-5. Request consent for a conservative initial TCP Nmap scan.
-6. Parse Nmap XML and build a service inventory.
-7. Request consent for bounded HTTP/HTTPS discovery.
-8. Retain in-scope responses for passive fingerprinting and surface mapping.
-9. Create contextual investigation leads and manual checkpoints.
-10. Preserve evidence and emit the final task summary.
-
-Active Nmap and HTTP discovery always require separate exact-operation consent. Fingerprinting and surface mapping are passive on collected responses.
-
-## Workspace
-
-Each target receives a collision-resistant workspace under `workspaces/` containing:
-
-- `nmap/`
-- `evidence/`
-- `findings/`
-- `logs/`
-- `reports/`
-- `tmp/`
-
-## Module status
-
-Authentication, clickjacking, CORS, CSRF, GraphQL, path traversal, prototype pollution, SSRF, web cache deception, and WebSocket modules provide passive analysis or manual methodology. They do not perform active exploitation unless a dedicated approved task is implemented.
-
-## Testing
+For an assessment with a custom workspace:
 
 ```bash
-.venv/bin/python -m pytest -q
-python3 -m compileall -q .
+python main.py https://target.example --workspace ./workspaces
 ```
+
+Only assess systems you own or have explicit permission to test.
+
+## Project Structure
+
+```text
+silversurf/
+├── core/           # Orchestration, scope, consent, evidence
+├── network/        # Connectivity, VPN and routing
+├── discovery/      # Nmap and service discovery
+├── modules/
+│   └── web/        # Web analysis and vulnerability modules
+├── data/           # Detection patterns and signatures
+├── instructions/   # Assessment guidance
+├── tests/
+└── main.py
+```
+
+## Development
+
+Run the test suite:
+
+```bash
+pytest
+```
+
+Check Python source compilation:
+
+```bash
+python -m compileall -q .
+```
+
+## Roadmap
+
+Silversurf is being developed toward a connected assessment workflow: service-aware investigation, contextual analysis across vulnerability classes, evidence-backed findings and more useful guidance on what to examine next.
+
+## License
+
+See [LICENSE](LICENSE).
