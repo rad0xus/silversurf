@@ -1,3 +1,5 @@
+<img width="1538" height="468" alt="github-banner" src="https://github.com/user-attachments/assets/41812bea-6613-4c31-add8-74a7ce74b4c9" />
+
  <div align="center">
 
 # Silversurf
